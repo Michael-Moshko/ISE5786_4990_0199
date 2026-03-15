@@ -73,10 +73,10 @@ public class Point {
      * @return the squared distance between the two points
      */
     public double distanceSquared(Point other) {
-        Double3 diff = _xyz.subtract(other._xyz);
-        return diff._d1() * diff._d1()
-                + diff._d2() * diff._d2()
-                + diff._d3() * diff._d3();
+        double dx = _xyz._d1() - other._xyz._d1();
+        double dy = _xyz._d2() - other._xyz._d2();
+        double dz = _xyz._d3() - other._xyz._d3();
+        return dx * dx + dy * dy + dz * dz;
     }
 
     /**

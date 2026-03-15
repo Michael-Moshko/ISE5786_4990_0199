@@ -2,7 +2,6 @@ package primitives;
 
 import java.util.Objects;
 
-import static primitives.Util.isZero;
 
 /**
  * Represents an immutable vector in a 3D Cartesian coordinate system.
@@ -60,16 +59,6 @@ public final class Vector extends Point {
         return new Vector(_xyz.add(other._xyz));
     }
 
-    /**
-     * Returns the difference between this vector and another vector.
-     *
-     * @param other the vector to subtract
-     * @return the resulting vector
-     * @throws IllegalArgumentException if the result is the zero vector
-     */
-    public Vector subtract(Vector other) {
-        return new Vector(_xyz.subtract(other._xyz));
-    }
 
     /**
      * Returns a new vector scaled by the given scalar.
@@ -79,8 +68,6 @@ public final class Vector extends Point {
      * @throws IllegalArgumentException if {@code t} is zero
      */
     public Vector scale(double t) {
-        if (isZero(t))
-            throw new IllegalArgumentException("Cannot scale a vector by zero");
         return new Vector(_xyz.scale(t));
     }
 

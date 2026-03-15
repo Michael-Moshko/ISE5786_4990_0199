@@ -8,7 +8,8 @@ import primitives.Vector;
  * Represents an infinite plane in 3D space.
  * <p>
  * A plane is defined either by three non-collinear points or by a point and
- * a normal vector. The stored normal is always normalized.
+ * a normal vector. When constructed from three points, the normal is not yet
+ * computed (deferred to a later stage).
  * </p>
  *
  * @author Michael
@@ -32,10 +33,8 @@ public final class Plane extends Geometry {
      * @param p3 third point on the plane
      */
     public Plane(Point p1, Point p2, Point p3) {
-        _point = p1;
-        Vector edge1 = p2.subtract(p1);
-        Vector edge2 = p3.subtract(p1);
-        _normal = edge1.crossProduct(edge2).normalize();
+        _point  = p1;
+        _normal = null;
     }
 
     /**
