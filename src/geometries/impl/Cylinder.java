@@ -1,5 +1,7 @@
 package geometries.impl;
 
+import static primitives.Util.alignZero;
+
 import primitives.Point;
 import primitives.Ray;
 import primitives.Vector;
@@ -27,6 +29,40 @@ public final class Cylinder extends Tube {
     public Cylinder(double radius, Ray axis, double height) {
         super(radius, axis);
         _height = height;
+    }
+
+    /**
+     * Returns the outward surface normal of this cylinder at the given point.
+     * <p>
+     * Three regions are distinguished:
+     * <ul>
+     *   <li><b>Bottom cap</b> (t &le; 0): normal is the negated axis direction.</li>
+     *   <li><b>Top cap</b> (t &ge; height): normal is the axis direction.</li>
+     *   <li><b>Curved side</b> (0 &lt; t &lt; height): normal is delegated to
+     *       {@link Tube#getNormal(Point)}.</li>
+     * </ul>
+     * Points on a rim edge belong to the nearer cap.
+     * </p>
+     *
+     * @param point a point on the surface of the cylinder
+     * @return the outward unit normal vector at {@code point}
+     */
+    @Override
+    public Vector getNormal(Point point) {
+        Vector dir = _axis.direction();
+        Point p0 = _axis.origin();
+        double t = alignZero(dir.dotProduct(point.subtract(p0)));
+
+        // Bottom cap (includes bottom rim edge: t <= 0)
+        if (t <= 0)
+            return dir.scale(-1);
+
+        // Top cap (includes top rim edge: t >= height)
+        if (alignZero(t - _height) >= 0)
+            return dir;
+
+        // Curved lateral surface
+        return super.getNormal(point);
     }
 
     @Override
