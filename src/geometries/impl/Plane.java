@@ -22,19 +22,20 @@ public final class Plane extends Geometry {
     private final Vector _normal;
 
     /**
-     * Constructs a plane through three non-collinear points.
+     * Constructs a plane through three non-collinear, non-coincident points.
      * <p>
-     * At this stage only the first point is stored; the normal computation
-     * will be completed in a later stage.
+     * The plane normal is computed as the normalized cross product of the two
+     * edge vectors formed by the three points.
      * </p>
      *
-     * @param p1 first point on the plane
+     * @param p1 first point on the plane (used as the reference point)
      * @param p2 second point on the plane
      * @param p3 third point on the plane
+     * @throws IllegalArgumentException if any two points coincide or all three are collinear
      */
     public Plane(Point p1, Point p2, Point p3) {
         _point  = p1;
-        _normal = null;
+        _normal = p2.subtract(p1).crossProduct(p3.subtract(p1)).normalize();
     }
 
     /**
