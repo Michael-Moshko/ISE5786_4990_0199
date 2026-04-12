@@ -70,4 +70,23 @@ public final class Ray {
     public String toString() {
         return "Ray:" + _origin + _direction;
     }
+
+    /**
+     * Returns the point on this ray at the given scalar parameter.
+     * <p>
+     * Computes {@code P₀ + t·v̂}. If {@code t} is so close to zero that
+     * the scaled direction vector would degenerate to the zero vector, the
+     * ray origin is returned instead to prevent an {@link IllegalArgumentException}.
+     * </p>
+     *
+     * @param t the scalar parameter along the ray direction
+     * @return the point {@code P₀ + t·v̂}, or the ray origin when {@code t ≈ 0}
+     */
+    public Point getPoint(double t) {
+        try {
+            return _origin.add(_direction.scale(t));
+        } catch (IllegalArgumentException e) {
+            return _origin;
+        }
+    }
 }

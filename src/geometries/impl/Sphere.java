@@ -1,6 +1,11 @@
 package geometries.impl;
 
+import static primitives.Util.alignZero;
+
+import java.util.List;
+
 import primitives.Point;
+import primitives.Ray;
 import primitives.Vector;
 
 /**
@@ -27,6 +32,38 @@ public final class Sphere extends RadialGeometry {
     @Override
     public Vector getNormal(Point point) {
         return point.subtract(_center).normalize();
+    }
+
+    @Override
+    public List<Point> findIntersections(Ray ray) {
+        Point p0 = ray.origin();
+        Vector v = ray.direction();
+
+        // Vector from ray origin to sphere center
+        Vector u;
+        try {
+            u = _center.subtract(p0);
+        } catch (IllegalArgumentException e) {
+            // Ray origin is exactly at the center: one intersection at distance r
+            return List.of(ray.getPoint(_radius));
+        }
+
+        // Project u onto the ray direction
+        double tm = v.dotProduct(u);
+        // Squared distance from center to the ray line
+        double dSquared = u.lengthSquared() - tm * tm;
+        // Ray line misses or is tangent to the sphere (tangent → no intersection per rules)
+        double thSquared = alignZero(_radiusSquared - dSquared);
+        if (thSquared <= 0) return null;
+
+        double th = Math.sqrt(thSquared);
+        double t1 = alignZero(tm - th);
+        double t2 = alignZero(tm + th);
+
+        if (t1 <= 0 && t2 <= 0) return null;
+        if (t1 <= 0) return List.of(ray.getPoint(t2));
+        if (t2 <= 0) return List.of(ray.getPoint(t1));
+        return List.of(ray.getPoint(t1), ray.getPoint(t2));
     }
 
     @Override

@@ -1,6 +1,6 @@
 package geometries.impl;
 
-import static primitives.Util.isZero;
+import java.util.List;
 
 import primitives.Point;
 import primitives.Ray;
@@ -34,8 +34,14 @@ public class Tube extends RadialGeometry {
         Point p0 = _axis.origin();
         double t = dir.dotProduct(point.subtract(p0));
         // When t is zero the projection O equals p0 exactly; use it directly.
-        Point o = isZero(t) ? p0 : p0.add(dir.scale(t));
+        Point o = primitives.Util.isZero(t) ? p0 : p0.add(dir.scale(t));
         return point.subtract(o).normalize();
+    }
+
+    @Override
+    public List<Point> findIntersections(Ray ray) {
+        // Tube intersection is a bonus; full implementation deferred.
+        return null;
     }
 
     @Override

@@ -12,7 +12,8 @@ import primitives.Vector;
  *
  * @author Michael
  */
-public abstract class Geometry {
+public abstract class Geometry extends Intersectable {
+
 
     /**
      * Returns the outward unit normal to the surface at the given point.
