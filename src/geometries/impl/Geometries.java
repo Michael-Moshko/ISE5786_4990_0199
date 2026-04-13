@@ -26,13 +26,12 @@ public class Geometries extends Intersectable {
      * ({@code ArrayList}) is used only at construction time.
      * </p>
      */
-    private final List<Intersectable> _geometries;
+    private final List<Intersectable> _geometries = new ArrayList<>();
 
     /**
      * Constructs an empty composite scene with no geometries.
      */
     public Geometries() {
-        _geometries = new ArrayList<>();
     }
 
     /**
@@ -41,7 +40,7 @@ public class Geometries extends Intersectable {
      * @param geometries one or more geometries to add to the scene
      */
     public Geometries(Intersectable... geometries) {
-        _geometries = new ArrayList<>(List.of(geometries));
+        add(geometries);
     }
 
     /**

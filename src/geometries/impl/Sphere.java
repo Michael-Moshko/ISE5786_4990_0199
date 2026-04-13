@@ -1,6 +1,7 @@
 package geometries.impl;
 
 import static primitives.Util.alignZero;
+import static primitives.Util.isZero;
 
 import java.util.List;
 
@@ -52,17 +53,20 @@ public final class Sphere extends RadialGeometry {
         double tm = v.dotProduct(u);
         // Squared distance from center to the ray line
         double dSquared = u.lengthSquared() - tm * tm;
-        // Ray line misses or is tangent to the sphere (tangent → no intersection per rules)
+        // Ray line misses the sphere — no intersection
         double thSquared = alignZero(_radiusSquared - dSquared);
-        if (thSquared <= 0) return null;
+        if (thSquared < 0) return null;
 
         double th = Math.sqrt(thSquared);
         double t1 = alignZero(tm - th);
         double t2 = alignZero(tm + th);
 
-        if (t1 <= 0 && t2 <= 0) return null;
+        // No forward intersections at all
+        if (t2 <= 0) return null;
+        // t1 is behind origin — only t2 is valid
         if (t1 <= 0) return List.of(ray.getPoint(t2));
-        if (t2 <= 0) return List.of(ray.getPoint(t1));
+        // Tangent case: both parameters equal — single intersection point
+        if (isZero(t1 - t2)) return List.of(ray.getPoint(t1));
         return List.of(ray.getPoint(t1), ray.getPoint(t2));
     }
 

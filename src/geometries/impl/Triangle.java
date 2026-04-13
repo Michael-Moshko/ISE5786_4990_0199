@@ -51,15 +51,24 @@ public final class Triangle extends Polygon {
         Vector v2 = p3.subtract(p2);
         Vector v3 = p1.subtract(p3);
 
-        // Vectors from vertex to intersection point
-        Vector u1 = p.subtract(p1);
-        Vector u2 = p.subtract(p2);
-        Vector u3 = p.subtract(p3);
+        // Vectors from each vertex to the intersection point.
+        // If the point coincides with a vertex, subtract() throws (zero vector) → return null.
+        Vector u1, u2, u3;
+        try { u1 = p.subtract(p1); } catch (IllegalArgumentException e) { return null; }
+        try { u2 = p.subtract(p2); } catch (IllegalArgumentException e) { return null; }
+        try { u3 = p.subtract(p3); } catch (IllegalArgumentException e) { return null; }
 
         // Cross products of edge × vertex-to-point; must all have same sign w.r.t. n
-        double d1 = alignZero(v1.crossProduct(u1).dotProduct(n));
-        double d2 = alignZero(v2.crossProduct(u2).dotProduct(n));
-        double d3 = alignZero(v3.crossProduct(u3).dotProduct(n));
+        // If p coincides with a vertex the subtraction produces a zero vector, which
+        // means the point is on the boundary — return null per project rules.
+        double d1, d2, d3;
+        try {
+            d1 = alignZero(v1.crossProduct(u1).dotProduct(n));
+            d2 = alignZero(v2.crossProduct(u2).dotProduct(n));
+            d3 = alignZero(v3.crossProduct(u3).dotProduct(n));
+        } catch (IllegalArgumentException e) {
+            return null; // intersection point is on a vertex → on boundary
+        }
 
         // Point is on an edge or vertex → no intersection per project rules
         if (d1 == 0 || d2 == 0 || d3 == 0) return null;

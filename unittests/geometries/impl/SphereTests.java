@@ -1,17 +1,21 @@
 package geometries.impl;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import geometries.impl.Sphere;
 import primitives.Point;
+import primitives.Ray;
 import primitives.Vector;
 
 /**
  * Unit tests for class {@link Sphere}.
  * <p>
- * The tests verify {@link Sphere#getNormal(Point)}.
+ * The tests verify {@link Sphere#getNormal(Point)} and
+ * {@link Sphere#findIntersections(Ray)}.
  * Tests follow the methodology of Equivalence Partitions (EP) and
  * Boundary Values (BVA).
  * </p>
@@ -25,6 +29,12 @@ class SphereTests {
 
     /** Delta value for accuracy when comparing double values. */
     private static final double DELTA = 1e-6;
+
+    /** Center of the sphere used in findIntersections tests. */
+    private static final Point CENTER = new Point(1, 0, 0);
+
+    /** A sphere centered at (1,0,0) with radius 1 — used in intersection tests. */
+    private static final Sphere SPHERE = new Sphere(CENTER, 1);
 
     /**
      * Test method for {@link Sphere#getNormal(Point)}.
@@ -52,5 +62,112 @@ class SphereTests {
         Vector expected = surfacePoint.subtract(center).normalize();
         assertEquals(expected, normal,
                      "Sphere normal must point radially outward from the center");
+    }
+
+    /**
+     * Test method for {@link Sphere#findIntersections(Ray)}.
+     * Covers all Equivalence Partition and Boundary Value cases for
+     * ray–sphere intersection as defined in §24.1 of AGENTS.md.
+     */
+    @Test
+    void testFindIntersections() {
+
+        // ============ Equivalence Partitions Tests ==============
+
+        // EP01: Ray's line is outside the sphere — no intersections
+        assertNull(
+            SPHERE.findIntersections(new Ray(new Point(-1, 0, 0), new Vector(1, 1, 0))),
+            "EP01: Ray completely outside sphere must return null");
+
+        // EP02: Ray starts before the sphere and crosses it — 2 intersection points
+        List<Point> result = SPHERE.findIntersections(new Ray(new Point(-1, 0, 0), new Vector(3, 0, 0)));
+        assertEquals(2, result.size(),
+            "EP02: Ray crossing sphere must return 2 intersection points");
+
+        // EP03: Ray starts inside the sphere — 1 intersection point
+        result = SPHERE.findIntersections(new Ray(new Point(1, 0, 0), new Vector(0, 0, 1)));
+        assertEquals(1, result.size(),
+            "EP03: Ray starting inside sphere must return 1 intersection point");
+
+        // EP04: Ray starts after the sphere — no intersections
+        assertNull(
+            SPHERE.findIntersections(new Ray(new Point(3, 0, 0), new Vector(1, 0, 0))),
+            "EP04: Ray starting after sphere must return null");
+
+        // =============== Boundary Values Tests ==================
+
+        // --- Ray starts on the sphere surface ---
+
+        // BVA01: Ray starts on the surface and goes outward — 0 forward intersections
+        assertNull(
+            SPHERE.findIntersections(new Ray(new Point(2, 0, 0), new Vector(1, 0, 0))),
+            "BVA01: Ray from surface going outward must return null");
+
+        // BVA02: Ray starts on the surface and goes inward — 1 forward intersection
+        result = SPHERE.findIntersections(new Ray(new Point(2, 0, 0), new Vector(-1, 0, 0)));
+        assertEquals(1, result.size(),
+            "BVA02: Ray from surface going inward must return 1 intersection point");
+
+        // --- Ray line passes through the sphere's centre ---
+
+        // BVA03: Ray starts before the sphere, line through centre — 2 points
+        result = SPHERE.findIntersections(new Ray(new Point(-1, 0, 0), new Vector(1, 0, 0)));
+        assertEquals(2, result.size(),
+            "BVA03: Ray through centre from outside must return 2 points");
+
+        // BVA04: Ray starts at the sphere surface, direction through centre — 1 point
+        result = SPHERE.findIntersections(new Ray(new Point(0, 0, 0), new Vector(1, 0, 0)));
+        assertEquals(1, result.size(),
+            "BVA04: Ray from surface through centre must return 1 point");
+
+        // BVA05: Ray starts at the centre — 1 point
+        result = SPHERE.findIntersections(new Ray(new Point(1, 0, 0), new Vector(1, 0, 0)));
+        assertEquals(1, result.size(),
+            "BVA05: Ray from centre must return 1 intersection point");
+
+        // BVA06: Ray starts inside (not at centre), direction toward centre extension — 1 point
+        result = SPHERE.findIntersections(new Ray(new Point(1.5, 0, 0), new Vector(1, 0, 0)));
+        assertEquals(1, result.size(),
+            "BVA06: Ray from inside (not centre) must return 1 intersection point");
+
+        // BVA07: Ray starts on far-side surface, direction away (backward through centre) — 0 pts
+        assertNull(
+            SPHERE.findIntersections(new Ray(new Point(2, 0, 0), new Vector(1, 0, 0))),
+            "BVA07: Ray from far-surface going away must return null");
+
+        // BVA08: Ray starts after the sphere, passes through centre backward — 0 points
+        assertNull(
+            SPHERE.findIntersections(new Ray(new Point(3, 0, 0), new Vector(1, 0, 0))),
+            "BVA08: Ray after sphere must return null");
+
+        // --- Tangent rays ---
+
+        // BVA09: Tangent point is BEHIND the ray origin — 0 points
+        // Ray from (3,1,0) in +X: tangent at (1,1,0) gives t = -2 (behind origin)
+        assertNull(
+            SPHERE.findIntersections(new Ray(new Point(3, 1, 0), new Vector(1, 0, 0))),
+            "BVA09: Tangent point behind ray origin must return null");
+
+        // BVA10: Ray starts exactly at the tangent point — 0 points (t=0 is discarded)
+        assertNull(
+            SPHERE.findIntersections(new Ray(new Point(1, 1, 0), new Vector(1, 0, 0))),
+            "BVA10: Ray starting at tangent point must return null");
+
+        // BVA11: Tangent point in front of the ray origin — 1 point
+        result = SPHERE.findIntersections(new Ray(new Point(0, 1, 0), new Vector(1, 0, 0)));
+        assertEquals(1, result.size(),
+            "BVA11: Tangent point ahead of ray origin must return 1 point");
+
+        // --- Ray orthogonal to segment from centre to ray origin ---
+
+        // BVA12: Ray orthogonal to P0→Centre, starts outside — 0 points
+        assertNull(
+            SPHERE.findIntersections(new Ray(new Point(1, 2, 0), new Vector(0, 0, 1))),
+            "BVA12: Orthogonal ray from outside must return null");
+
+        // BVA13: Ray orthogonal to P0→Centre, starts inside — 1 point
+        result = SPHERE.findIntersections(new Ray(new Point(1, 0.5, 0), new Vector(0, 0, 1)));
+        assertEquals(1, result.size(),
+            "BVA13: Orthogonal ray from inside must return 1 intersection point");
     }
 }
