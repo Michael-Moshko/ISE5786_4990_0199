@@ -11,10 +11,25 @@ import primitives.Vector;
 /**
  * Unit tests for class {@link Tube}.
  * <p>
- * The tests verify {@link Tube#getNormal(Point)}.
+ * Tests cover both {@link Tube#getNormal(Point)} and
+ * {@link Tube#findIntersections(Ray)}.
+ * </p>
+ * <p>
+ * The tube used throughout findIntersections tests has its axis along the
+ * Z-axis (origin at O = (0,0,0), direction = (0,0,1)) with radius = 2.
+ * This gives clean coordinates and avoids irrational numbers for
+ * most test points.
+ * </p>
+ * <p>
+ * Test cases are grouped by:
+ * <ol>
+ *   <li>Ray direction relative to the axis (parallel, perpendicular, oblique)</li>
+ *   <li>Ray origin position (outside, on surface, inside the tube, on axis)</li>
+ *   <li>Number of intersections expected (0, 1, 2)</li>
+ * </ol>
+ * </p>
  * Tests follow the methodology of Equivalence Partitions (EP) and
  * Boundary Values (BVA).
- * </p>
  *
  * @author Michael
  */
@@ -28,23 +43,11 @@ class TubeTests {
 
     /**
      * Test method for {@link Tube#getNormal(Point)}.
-     * <p>
-     * The projection {@code O} of the surface point onto the axis is computed
-     * as {@code p0 + t*dir} where {@code t = dir*(P - p0)}.
-     * The normal is then {@code normalize(P - O)}.
-     * </p>
-     * Three cases are tested:
-     * <ul>
-     * <li>{@code t > 0}: projection ahead of the axis origin</li>
-     * <li>{@code t < 0}: projection behind the axis origin</li>
-     * <li>{@code t = 0}: projection exactly at the axis origin (BV)</li>
-     * </ul>
+     * Verifies that the normal is a unit vector perpendicular to the axis.
      */
     @Test
     void testGetNormal() {
         // Tube with axis along the Z-axis, origin at (0,0,0), radius 5.
-        // Surface points use the 3-4-5 triple in XY cross-section:
-        //   distance from the Z-axis to (3,4,z) = 5 for any z.
         Tube tube = new Tube(5, new Ray(new Point(0, 0, 0), new Vector(0, 0, 1)));
 
         // ============ Equivalence Partitions Tests ==============
@@ -72,7 +75,6 @@ class TubeTests {
         // =============== Boundary Values Tests ==================
 
         // BV01: Projection O is EXACTLY the axis origin (t = 0)
-        //       dot((0,0,1), (3,4,0)-(0,0,0)) = 0 → O = p0 = (0,0,0)
         Point pointAtOriginLevel = new Point(3, 4, 0);
         Vector normalAtOrigin = tube.getNormal(pointAtOriginLevel);
         assertEquals(1.0, normalAtOrigin.length(), DELTA,

@@ -1,4 +1,4 @@
-package geometries;
+package geometries.impl;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -21,6 +21,7 @@ import primitives.Vector;
  * <ul>
  * <li>Polygon constructor validity</li>
  * <li>{@link Polygon#getNormal(Point)}</li>
+ * <li>{@link Polygon#findIntersections(Ray)}</li>
  * </ul>
  * Tests follow the methodology of
  * Equivalence Partitions (EP) and Boundary Values (BVA).
@@ -117,4 +118,94 @@ class PolygonTests {
          assertEquals(0d, result.dotProduct(edge), DELTA, "Polygon normal is not orthogonal to an edge");
       }
    }
+
+   /**
+    * Test method for {@link Polygon#findIntersections(Ray)}.
+    * <p>
+    * Uses a convex quadrilateral (axis-aligned square) in the z = 0 plane:
+    * vertices A(0,0,0), B(4,0,0), C(4,4,0), D(0,4,0).
+    * All test rays approach from below (z = -1) pointing straight up (+Z),
+    * so the plane intersection is guaranteed for polygon-specific cases.
+    * </p>
+    * Plane cases from §24.2 are also repeated with this polygon's plane.
+    */
+   @Test
+   void testFindIntersections() {
+      // Convex square in z = 0: A(0,0,0), B(4,0,0), C(4,4,0), D(0,4,0)
+      Polygon quad = new Polygon(
+              new Point(0, 0, 0),
+              new Point(4, 0, 0),
+              new Point(4, 4, 0),
+              new Point(0, 4, 0));
+
+      // Ray direction from below pointing straight up (along +Z)
+      Vector up = new Vector(0, 0, 1);
+
+      // ============ Equivalence Partitions Tests ==============
+
+      // EP01: Intersection point is strictly inside the polygon
+      List<Point> result = quad.findIntersections(new Ray(new Point(2, 2, -1), up));
+      assertEquals(1, result.size(),
+              "EP01: Ray hitting interior of polygon must return 1 point");
+
+      // EP02: Intersection point is outside the polygon, against an edge (right of it)
+      assertNull(
+              quad.findIntersections(new Ray(new Point(5, 2, -1), up)),
+              "EP02: Ray hitting outside against edge must return null");
+
+      // EP03: Intersection point is outside the polygon, against a vertex (corner area)
+      assertNull(
+              quad.findIntersections(new Ray(new Point(-1, -1, -1), up)),
+              "EP03: Ray hitting outside against vertex must return null");
+
+      // =============== Boundary Values Tests ==================
+
+      // BVA01: Intersection point is exactly on an edge (midpoint of bottom edge AB)
+      assertNull(
+              quad.findIntersections(new Ray(new Point(2, 0, -1), up)),
+              "BVA01: Ray hitting exactly on an edge must return null");
+
+      // BVA02: Intersection point is exactly at a vertex (vertex A)
+      assertNull(
+              quad.findIntersections(new Ray(new Point(0, 0, -1), up)),
+              "BVA02: Ray hitting exactly at a vertex must return null");
+
+      // BVA03: Intersection point is on the extension of an edge (past vertex B on X-axis)
+      assertNull(
+              quad.findIntersections(new Ray(new Point(5, 0, -1), up)),
+              "BVA03: Ray hitting edge continuation outside polygon must return null");
+
+      // --- Plane cases applied to this polygon's plane (z = 0) ---
+
+      // BVA04: Ray parallel to the polygon plane and NOT in it — no intersection
+      assertNull(
+              quad.findIntersections(new Ray(new Point(2, 2, 1), new Vector(1, 0, 0))),
+              "BVA04: Ray parallel but above plane must return null");
+
+      // BVA05: Ray contained in the polygon plane — no intersection
+      assertNull(
+              quad.findIntersections(new Ray(new Point(2, 2, 0), new Vector(1, 0, 0))),
+              "BVA05: Ray in the plane must return null");
+
+      // BVA06: Ray orthogonal to plane, starting below it — hits plane (and interior)
+      result = quad.findIntersections(new Ray(new Point(2, 2, -1), up));
+      assertEquals(1, result.size(),
+              "BVA06: Orthogonal ray from below must return 1 point");
+
+      // BVA07: Ray orthogonal, starting exactly on the plane — t=0, discarded
+      assertNull(
+              quad.findIntersections(new Ray(new Point(2, 2, 0), up)),
+              "BVA07: Orthogonal ray starting on the plane must return null (t=0)");
+
+      // BVA08: Ray orthogonal, starting above the plane — no forward intersection
+      assertNull(
+              quad.findIntersections(new Ray(new Point(2, 2, 1), up)),
+              "BVA08: Orthogonal ray from above must return null");
+
+      // BVA09: Non-parallel non-orthogonal ray that starts on the polygon plane — t=0
+      assertNull(
+              quad.findIntersections(new Ray(new Point(2, 2, 0), new Vector(1, 1, 1))),
+              "BVA09: Ray starting on plane (non-parallel/orthogonal) must return null");
+   }
 }
+

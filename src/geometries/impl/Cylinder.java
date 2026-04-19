@@ -1,6 +1,10 @@
 package geometries.impl;
 
 import static primitives.Util.alignZero;
+import static primitives.Util.isZero;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import primitives.Point;
 import primitives.Ray;
@@ -63,6 +67,74 @@ public final class Cylinder extends Tube {
 
         // Curved lateral surface
         return super.getNormal(point);
+    }
+
+    @Override
+    public List<Point> findIntersections(Ray ray) {
+        Vector dir = _axis.direction();
+        Point  p0  = _axis.origin();
+
+        List<Point> result = null;
+
+        // --- 1. Lateral surface (delegate to infinite tube) ---
+        List<Point> tubeHits = super.findIntersections(ray);
+        if (tubeHits != null) {
+            for (Point p : tubeHits) {
+                // Keep only hits whose t-parameter along the axis is in (0, height)
+                double tAxis = alignZero(dir.dotProduct(p.subtract(p0)));
+                if (tAxis > 0 && alignZero(tAxis - _height) < 0) {
+                    if (result == null) result = new ArrayList<>();
+                    result.add(p);
+                }
+            }
+        }
+
+        // --- 2. Bottom cap (z = 0 plane, normal = -dir, reference point = p0) ---
+        result = checkCap(ray, p0, dir.scale(-1), result);
+
+        // --- 3. Top cap (z = height plane, normal = +dir, reference point = p0 + height*dir) ---
+        Point topCenter = p0.add(dir.scale(_height));
+        result = checkCap(ray, topCenter, dir, result);
+
+        return result;
+    }
+
+    /**
+     * Checks intersection of a ray with one flat cap of the cylinder.
+     * <p>
+     * A cap intersection is accepted only if it falls strictly inside the
+     * cap disc (distance from centre &lt; radius). Points exactly on the rim
+     * (tangent to the junction) are excluded per project rules.
+     * </p>
+     *
+     * @param ray    the ray to intersect
+     * @param center the centre of the cap
+     * @param normal the outward normal of the cap (unit vector)
+     * @param result the accumulated result list (may be {@code null})
+     * @return the updated result list (or {@code null} if still no hits)
+     */
+    private List<Point> checkCap(Ray ray, Point center, Vector normal, List<Point> result) {
+        double nv = normal.dotProduct(ray.direction());
+        if (isZero(nv)) return result; // ray parallel to cap plane
+
+        Vector diff;
+        try {
+            diff = center.subtract(ray.origin());
+        } catch (IllegalArgumentException e) {
+            return result; // ray origin == cap centre → t = 0, discarded
+        }
+
+        double t = alignZero(normal.dotProduct(diff) / nv);
+        if (t <= 0) return result; // behind or on the ray origin
+
+        Point hit = ray.getPoint(t);
+        // Distance from cap centre must be strictly less than radius (rim excluded)
+        double distSq = alignZero(hit.distanceSquared(center));
+        if (distSq < _radiusSquared) {
+            if (result == null) result = new ArrayList<>();
+            result.add(hit);
+        }
+        return result;
     }
 
     @Override

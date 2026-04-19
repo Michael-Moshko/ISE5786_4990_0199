@@ -1,13 +1,14 @@
 package geometries.impl;
 
-import geometries.api.Geometry;
+import static primitives.Util.alignZero;
+import static primitives.Util.isZero;
+
 import java.util.List;
+
+import geometries.api.Geometry;
 import primitives.Point;
 import primitives.Ray;
 import primitives.Vector;
-
-import static primitives.Util.isZero;
-
 
 /**
  * Represents a convex polygon in a 3D Cartesian coordinate system.
@@ -91,9 +92,38 @@ public class Polygon extends Geometry {
 
     @Override
     public List<Point> findIntersections(Ray ray) {
-        // General polygon intersection is not required at this stage.
-        // Subclasses (e.g. Triangle) provide an efficient override.
-        return null;
+        // Intersect with the supporting plane first
+        List<Point> planeHit = _plane.findIntersections(ray);
+        if (planeHit == null) return null;
+
+        Point p = planeHit.get(0);
+        Vector n = _plane.getNormal(p);
+
+        // Use the Winding Number / Sign-consistency test across all edges:
+        // for each edge Vi→Vi+1, compute (Vi+1 - Vi) × (P - Vi) · n.
+        // All must have the same sign; zero means the point is on an edge or vertex.
+        double firstSign = 0;
+        for (int i = 0; i < _size; i++) {
+            Point vi  = _vertices.get(i);
+            Point vi1 = _vertices.get((i + 1) % _size);
+
+            Vector edge, toP;
+            try {
+                edge = vi1.subtract(vi);
+                toP  = p.subtract(vi);
+            } catch (IllegalArgumentException e) {
+                // intersection point equals a vertex → reject
+                return null;
+            }
+
+            double sign = alignZero(edge.crossProduct(toP).dotProduct(n));
+            if (sign == 0) return null;        // on edge or vertex → reject
+            if (i == 0) {
+                firstSign = sign;
+            } else if ((firstSign > 0) != (sign > 0)) {
+                return null;                   // opposite sign → outside polygon
+            }
+        }
+        return planeHit;
     }
 }
-
