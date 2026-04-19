@@ -40,20 +40,20 @@ public final class Sphere extends RadialGeometry {
         Point p0 = ray.origin();
         Vector v = ray.direction();
 
-        // Vector from ray origin to sphere center
+        // Vector from the ray start to the sphere center
         Vector u;
         try {
             u = _center.subtract(p0);
         } catch (IllegalArgumentException e) {
-            // Ray origin is exactly at the center: one intersection at distance r
+            // Ray starts exactly at the center — one hit at the far surface
             return List.of(ray.getPoint(_radius));
         }
 
-        // Project u onto the ray direction
+        // How far along the ray is the closest point to the center
         double tm = v.dotProduct(u);
-        // Squared distance from center to the ray line
+        // Squared distance from the center to the ray line
         double dSquared = u.lengthSquared() - tm * tm;
-        // Ray line misses the sphere — no intersection
+        // Ray misses the sphere completely — stop here
         double thSquared = alignZero(_radiusSquared - dSquared);
         if (thSquared < 0) return null;
 
@@ -61,11 +61,11 @@ public final class Sphere extends RadialGeometry {
         double t1 = alignZero(tm - th);
         double t2 = alignZero(tm + th);
 
-        // No forward intersections at all
+        // Both hits are behind the ray start — nothing to return
         if (t2 <= 0) return null;
-        // t1 is behind origin — only t2 is valid
+        // First hit is behind the ray start — return only the second hit
         if (t1 <= 0) return List.of(ray.getPoint(t2));
-        // Tangent case: both parameters equal — single intersection point
+        // Ray just touches the surface at one point (tangent)
         if (isZero(t1 - t2)) return List.of(ray.getPoint(t1));
         return List.of(ray.getPoint(t1), ray.getPoint(t2));
     }

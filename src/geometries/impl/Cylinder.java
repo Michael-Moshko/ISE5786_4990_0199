@@ -38,14 +38,14 @@ public final class Cylinder extends Tube {
     /**
      * Returns the outward surface normal of this cylinder at the given point.
      * <p>
-     * Three regions are distinguished:
+     * The cylinder has three regions:
      * <ul>
-     *   <li><b>Bottom cap</b> (t &le; 0): normal is the negated axis direction.</li>
-     *   <li><b>Top cap</b> (t &ge; height): normal is the axis direction.</li>
-     *   <li><b>Curved side</b> (0 &lt; t &lt; height): normal is delegated to
-     *       {@link Tube#getNormal(Point)}.</li>
+     *   <li><b>Bottom cap</b> (at the start of the axis, t &le; 0): normal points away from the start — the negated axis direction.</li>
+     *   <li><b>Top cap</b> (at the end of the axis, t &ge; height): normal is the axis direction.</li>
+     *   <li><b>Curved side</b> (between the caps, 0 &lt; t &lt; height): normal points radially outward,
+     *       the same as a regular tube normal.</li>
      * </ul>
-     * Points on a rim edge belong to the nearer cap.
+     * Points exactly on the rim edge belong to the nearer cap, not the curved side.
      * </p>
      *
      * @param point a point on the surface of the cylinder

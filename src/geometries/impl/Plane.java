@@ -32,17 +32,17 @@ public final class Plane extends Geometry {
     private final Vector _normal;
 
     /**
-     * Constructs a plane through three non-collinear points.
+     * Constructs a plane through three points that are not on the same line.
      * <p>
-     * The normal is derived from the cross product of the two edge vectors
-     * and is normalised before storage.
+     * The normal is computed from the two edge vectors and is normalized before
+     * it is stored.
      * </p>
      *
      * @param p1 first point on the plane
      * @param p2 second point on the plane
      * @param p3 third point on the plane
-     * @throws IllegalArgumentException if any two points coincide or all three
-     *                                  are collinear
+     * @throws IllegalArgumentException if any two points are the same, or if all
+     *                                  three points lie on the same line
      */
     public Plane(Point p1, Point p2, Point p3) {
         _point = p1;
@@ -74,16 +74,16 @@ public final class Plane extends Geometry {
     public List<Point> findIntersections(Ray ray) {
         Vector v = ray.direction();
         double nv = _normal.dotProduct(v);
-        // Ray is parallel to the plane (including when it lies inside the plane)
+        // The ray is parallel to the plane (or lies inside it) — no intersection
         if (isZero(nv)) return null;
 
-        // Compute t = n·(Q - P₀) / n·v
-        // Guard against P₀ == _point (subtract would throw for zero vector)
+        // Find how far along the ray the hit point is
+        // Guard: if the ray starts exactly at the reference point, t = 0, so no hit
         Vector qMinusP0;
         try {
             qMinusP0 = _point.subtract(ray.origin());
         } catch (IllegalArgumentException e) {
-            // Ray origin coincides with the reference point → t = 0 → no forward intersection
+            // Ray starts at the reference point — t is 0, which we throw away
             return null;
         }
 

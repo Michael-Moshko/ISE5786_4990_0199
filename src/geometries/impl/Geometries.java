@@ -8,11 +8,10 @@ import primitives.Point;
 import primitives.Ray;
 
 /**
- * A composite geometry that groups multiple {@link Intersectable} objects
- * and treats them as a single scene for intersection purposes.
+ * A container that holds several shapes and treats them as one scene.
  * <p>
- * Implements the <em>Composite</em> design pattern: {@link #findIntersections}
- * iterates over all child geometries and aggregates their results.
+ * When you call {@link #findIntersections}, it checks each shape in the list
+ * and collects all the hit points together.
  * </p>
  *
  * @author Michael
@@ -20,11 +19,9 @@ import primitives.Ray;
 public class Geometries extends Intersectable {
 
     /**
-     * The list of intersectable geometries in this composite.
-     * <p>
-     * Typed as {@code List<Intersectable>} to respect DIP; the concrete type
-     * ({@code ArrayList}) is used only at construction time.
-     * </p>
+     * The list of shapes in this scene.
+     * Using {@code List<Intersectable>} keeps the code flexible — the actual
+     * list type ({@code ArrayList}) is only chosen when the list is created.
      */
     private final List<Intersectable> _geometries = new ArrayList<>();
 

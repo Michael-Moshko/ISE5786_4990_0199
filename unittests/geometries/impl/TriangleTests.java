@@ -1,6 +1,7 @@
 package geometries.impl;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.util.List;
@@ -53,11 +54,11 @@ class TriangleTests {
         assertEquals(1.0, normal.length(), DELTA,
                      "Triangle normal must be a unit vector");
         assertEquals(0.0, normal.dotProduct(p2.subtract(p1)), DELTA,
-                     "Normal must be perpendicular to edge p1->p2");
+                     "Normal must be perpendicular to the edge from corner 1 to corner 2");
         assertEquals(0.0, normal.dotProduct(p3.subtract(p1)), DELTA,
-                     "Normal must be perpendicular to edge p1->p3");
+                     "Normal must be perpendicular to the edge from corner 1 to corner 3");
         assertEquals(0.0, normal.dotProduct(p3.subtract(p2)), DELTA,
-                     "Normal must be perpendicular to edge p2->p3");
+                     "Normal must be perpendicular to the edge from corner 2 to corner 3");
     }
 
     /**
@@ -86,6 +87,7 @@ class TriangleTests {
         // EP01: Intersection point is strictly inside the triangle
         List<Point> result = triangle.findIntersections(
                 new Ray(new Point(1, 1, -1), up));
+        assertNotNull(result, "EP01: Ray hitting interior of triangle must return a non-null list");
         assertEquals(1, result.size(),
                 "EP01: Ray hitting interior of triangle must return 1 point");
 

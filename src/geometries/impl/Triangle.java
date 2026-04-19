@@ -1,7 +1,6 @@
 package geometries.impl;
 
 import static primitives.Util.alignZero;
-import static primitives.Util.isZero;
 
 import java.util.List;
 
@@ -13,9 +12,8 @@ import primitives.Vector;
  * Represents a triangle in 3D space.
  * <p>
  * A triangle is a convex polygon with exactly three vertices.
- * The intersection calculation uses the Möller–Trumbore algorithm,
- * which computes the intersection directly via barycentric coordinates
- * without an explicit plane step.
+ * Unlike the general {@link Polygon}, the triangle uses an efficient
+ * edge-based inside-test rather than the general convexity test.
  * </p>
  *
  * @author Michael
@@ -37,66 +35,46 @@ public final class Triangle extends Polygon {
 
     @Override
     public List<Point> findIntersections(Ray ray) {
-        Point p0 = ray.origin();
-        Vector v  = ray.direction();
+        // Find the intersection with the supporting plane first
+        List<Point> planeHit = _plane.findIntersections(ray);
+        if (planeHit == null) return null;
+
+        Point p = planeHit.get(0);
+        Vector n = _plane.getNormal(p);
 
         Point p1 = _vertices.get(0);
         Point p2 = _vertices.get(1);
         Point p3 = _vertices.get(2);
 
-        // Edge vectors from p1
-        Vector edge1 = p2.subtract(p1);
-        Vector edge2 = p3.subtract(p1);
+        // Edge vectors
+        Vector v1 = p2.subtract(p1);
+        Vector v2 = p3.subtract(p2);
+        Vector v3 = p1.subtract(p3);
 
-        // Möller–Trumbore: h = v × edge2
-        Vector h = v.crossProduct(edge2);
-        double a = edge1.dotProduct(h);
+        // Vectors from each vertex to the intersection point.
+        // If the point coincides with a vertex, subtract() throws (zero vector) → return null.
+        Vector u1, u2, u3;
+        try { u1 = p.subtract(p1); } catch (IllegalArgumentException e) { return null; }
+        try { u2 = p.subtract(p2); } catch (IllegalArgumentException e) { return null; }
+        try { u3 = p.subtract(p3); } catch (IllegalArgumentException e) { return null; }
 
-        // Ray is parallel to the triangle plane (or degenerate)
-        if (isZero(a)) return null;
-
-        double f = 1.0 / a;
-
-        // Vector from p1 to ray origin
-        Vector s;
+        // Cross products of edge × vertex-to-point; must all have same sign w.r.t. n
+        // If p coincides with a vertex the subtraction produces a zero vector, which
+        // means the point is on the boundary — return null per project rules.
+        double d1, d2, d3;
         try {
-            s = p0.subtract(p1);
+            d1 = alignZero(v1.crossProduct(u1).dotProduct(n));
+            d2 = alignZero(v2.crossProduct(u2).dotProduct(n));
+            d3 = alignZero(v3.crossProduct(u3).dotProduct(n));
         } catch (IllegalArgumentException e) {
-            // Ray origin is p1 — barycentric u = 0, check remaining parameters
-            s = null;
+            return null; // intersection point is on a vertex → on boundary
         }
 
-        double u;
-        if (s == null) {
-            u = 0;
-        } else {
-            u = f * s.dotProduct(h);
-        }
+        // Point is on an edge or vertex → no intersection per project rules
+        if (d1 == 0 || d2 == 0 || d3 == 0) return null;
 
-        // u outside [0,1] → outside triangle (reject edge/vertex contacts with == 0 or == 1)
-        if (alignZero(u) <= 0 || alignZero(u - 1) >= 0) return null;
-
-        // q = s × edge1
-        Vector q;
-        if (s == null) {
-            // s is zero vector, so q = 0 × edge1 = 0, which is not valid
-            return null;
-        }
-        try {
-            q = s.crossProduct(edge1);
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
-
-        double vCoord = f * v.dotProduct(q);
-
-        // v outside [0,1] or u+v > 1 → outside triangle
-        if (alignZero(vCoord) <= 0 || alignZero(u + vCoord - 1) >= 0) return null;
-
-        // Compute t (parameter along the ray)
-        double t = alignZero(f * edge2.dotProduct(q));
-
-        // Only forward intersections (t > 0)
-        return t <= 0 ? null : List.of(ray.getPoint(t));
+        // All same sign → point is strictly inside the triangle
+        return (d1 > 0 && d2 > 0 && d3 > 0) || (d1 < 0 && d2 < 0 && d3 < 0)
+               ? List.of(p) : null;
     }
 }
