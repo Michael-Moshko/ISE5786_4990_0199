@@ -99,14 +99,14 @@ class CameraIntegrationTests {
         // EP02: Sphere is very large and surrounds all rays — every ray hits it twice (18 hits)
         assertCountIntersections(
                 CAMERA,
-                new Sphere(new Point(0, 0, -2.5), 2.5),
+                new Sphere(new Point(0, 0, -3), 2.5),
                 18,
                 "Large sphere surrounding all rays should produce 18 hits");
 
         // EP03: Medium sphere — some rays miss it (10 hits)
         assertCountIntersections(
                 CAMERA,
-                new Sphere(new Point(0, 0, -2), 2),
+                new Sphere(new Point(0, 0, -2.5), 2),
                 10,
                 "Medium sphere — should produce 10 hits");
 

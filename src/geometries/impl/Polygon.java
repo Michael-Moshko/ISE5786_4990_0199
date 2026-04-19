@@ -116,7 +116,16 @@ public class Polygon extends Geometry {
                 return null;
             }
 
-            double sign = alignZero(edge.crossProduct(toP).dotProduct(n));
+            // When the point is on an edge, toP is parallel to edge,
+            // so their cross product is the zero vector.
+            // The Vector constructor throws for zero vectors, so we catch it here.
+            double sign;
+            try {
+                sign = alignZero(edge.crossProduct(toP).dotProduct(n));
+            } catch (IllegalArgumentException e) {
+                // point is exactly on this edge → reject
+                return null;
+            }
             if (sign == 0) return null;        // on edge or vertex → reject
             if (i == 0) {
                 firstSign = sign;
