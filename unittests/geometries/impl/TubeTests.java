@@ -29,15 +29,12 @@ class TubeTests {
     /**
      * Test method for {@link Tube#getNormal(Point)}.
      * <p>
-     * The projection {@code O} of the surface point onto the axis is computed
-     * as {@code p0 + t*dir} where {@code t = dir*(P - p0)}.
-     * The normal is then {@code normalize(P - O)}.
-     * </p>
-     * Three cases are tested:
+     * Three cases are tested based on where the surface point sits
+     * along the tube axis:
      * <ul>
-     * <li>{@code t > 0}: projection ahead of the axis origin</li>
-     * <li>{@code t < 0}: projection behind the axis origin</li>
-     * <li>{@code t = 0}: projection exactly at the axis origin (BV)</li>
+     * <li>Point is above the axis origin (projection ahead)</li>
+     * <li>Point is below the axis origin (projection behind)</li>
+     * <li>Point is at exactly the same level as the axis origin (boundary case)</li>
      * </ul>
      */
     @Test
@@ -49,7 +46,7 @@ class TubeTests {
 
         // ============ Equivalence Partitions Tests ==============
 
-        // EP01: Surface point with projection ahead of the axis origin (t > 0, z = 2)
+        // EP01: Surface point that is above the axis origin (z = 2)
         Point pointAhead = new Point(3, 4, 2);
         Vector normalAhead = tube.getNormal(pointAhead);
         assertEquals(1.0, normalAhead.length(), DELTA,
@@ -59,7 +56,7 @@ class TubeTests {
         assertEquals(0.0, normalAhead.dotProduct(new Vector(0, 0, 1)), DELTA,
                      "Tube normal must be orthogonal to the axis direction (ahead case)");
 
-        // EP02: Surface point with projection behind the axis origin (t < 0, z = -3)
+        // EP02: Surface point that is below the axis origin (z = -3)
         Point pointBehind = new Point(3, 4, -3);
         Vector normalBehind = tube.getNormal(pointBehind);
         assertEquals(1.0, normalBehind.length(), DELTA,
@@ -71,8 +68,8 @@ class TubeTests {
 
         // =============== Boundary Values Tests ==================
 
-        // BV01: Projection O is EXACTLY the axis origin (t = 0)
-        //       dot((0,0,1), (3,4,0)-(0,0,0)) = 0 → O = p0 = (0,0,0)
+        // BV01: Surface point at exactly the same height as the axis origin (t = 0)
+        //       The projection O equals the axis origin, so the code uses p0 directly.
         Point pointAtOriginLevel = new Point(3, 4, 0);
         Vector normalAtOrigin = tube.getNormal(pointAtOriginLevel);
         assertEquals(1.0, normalAtOrigin.length(), DELTA,

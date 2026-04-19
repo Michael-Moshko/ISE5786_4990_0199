@@ -6,16 +6,15 @@ import primitives.Point;
 import primitives.Ray;
 
 /**
- * Abstract base class for all objects that can be intersected by a ray.
+ * Base class for all shapes that a ray can hit.
  * <p>
- * Centralises the responsibility for ray-intersection computations. Every
- * concrete geometry must implement {@link #findIntersections(Ray)}, which
- * returns all intersection points in front of the ray origin.
+ * Every shape that is added to the scene must extend this class and
+ * implement {@link #findIntersections(Ray)}, which gives back the
+ * points where the ray hits the shape.
  * </p>
  * <p>
- * Defined as an abstract class (rather than an interface) to allow future
- * additions of shared fields or default behaviour without breaking the
- * existing class hierarchy.
+ * This is an abstract class instead of an interface so that we can
+ * add shared fields or helper methods later without breaking anything.
  * </p>
  *
  * @author Michael
@@ -23,16 +22,14 @@ import primitives.Ray;
 public abstract class Intersectable {
 
     /**
-     * Finds all intersection points between this object and the given ray.
+     * Returns all points where the given ray hits this shape.
      * <p>
-     * Only points where the scalar parameter {@code t > 0} (i.e., in front of
-     * the ray origin) are included. Points on the ray origin, on edges, or at
-     * tangent contacts are not included.
+     * Only points that are in front of the ray's starting point are returned.
+     * Points that are exactly at the start or behind it are ignored.
      * </p>
      *
-     * @param ray the ray to intersect with
-     * @return an immutable list of intersection {@link Point}s, or {@code null}
-     *         if there are no intersections
+     * @param ray the ray to check for hits
+     * @return a list of hit points, or {@code null} if the ray misses
      */
     public abstract List<Point> findIntersections(Ray ray);
 }

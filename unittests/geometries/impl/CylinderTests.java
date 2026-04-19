@@ -11,10 +11,10 @@ import primitives.Vector;
 /**
  * Unit tests for class {@link Cylinder}.
  * <p>
- * The tests verify {@link Cylinder#getNormal(Point)} covering all three
- * surface regions (bottom cap, top cap, curved side) and four boundary
- * values (bottom rim edge, top rim edge, curved point at t=0 projection,
- * curved point at t=height projection).
+ * The tests verify {@link Cylinder#getNormal(Point)} for all three surface
+ * regions (bottom cap, top cap, curved side) and four boundary points
+ * (bottom rim edge, top rim edge, curved point near the bottom, curved point
+ * near the top).
  * </p>
  * <p>
  * Test methodology: Equivalence Partitions (EP) and Boundary Value Analysis (BVA).
@@ -33,9 +33,9 @@ class CylinderTests {
     /**
      * Test method for {@link Cylinder#getNormal(Point)}.
      * <p>
-     * The cylinder used throughout: axis along the Z-axis from (0,0,0),
-     * radius 5, height 10.  Surface points use the 3-4-5 Pythagorean triple
-     * so that all expected results are exact without irrational coordinates.
+     * The cylinder used: axis along the Z-axis from (0,0,0),
+     * radius 5, height 10.  Points use the 3-4-5 Pythagorean triple
+     * so that all expected results are easy to calculate by hand.
      * </p>
      */
     @Test
@@ -81,7 +81,7 @@ class CylinderTests {
         // =============== Boundary Values Tests ==================
 
         // BV01: Point exactly on the bottom rim edge (z = 0, on the circle boundary)
-        //       t = dir·(P - p0) = (0,0,1)·(3,4,0) = 0  → bottom cap branch
+        //       This is where the curved side meets the bottom cap.
         //       Expected normal: -axisDir = (0,0,-1)
         Point bottomRim = new Point(3, 4, 0);
         Vector normalBottomRim = cylinder.getNormal(bottomRim);
@@ -91,7 +91,7 @@ class CylinderTests {
                      "Cylinder bottom-rim edge belongs to the bottom cap: normal = -axisDir");
 
         // BV02: Point exactly on the top rim edge (z = height = 10, on the circle boundary)
-        //       t = (0,0,1)·(3,4,10) = 10 = height → top cap branch
+        //       This is where the curved side meets the top cap.
         //       Expected normal: +axisDir = (0,0,1)
         Point topRim = new Point(3, 4, 10);
         Vector normalTopRim = cylinder.getNormal(topRim);
@@ -100,10 +100,8 @@ class CylinderTests {
         assertEquals(axisDir, normalTopRim,
                      "Cylinder top-rim edge belongs to the top cap: normal = +axisDir");
 
-        // BV03: Curved-surface point whose projection O falls exactly at the axis origin
-        //       t = (0,0,1)·(0,5,0) = 0 — yet it is a curved-surface point only if we
-        //       treat t == 0 as bottom cap.  Instead pick a curved point at z just above 0.
-        //       Use (0,5,1): t=1, strictly on curved side, projection O=(0,0,1).
+        // BV03: Curved-surface point just above the bottom cap (z = 1)
+        //       Point (0,5,1): it is on the curved side, one step up from the bottom.
         //       Expected normal: outward radial = (0,1,0)
         Point curvedNearBottom = new Point(0, 5, 1);
         Vector normalNearBottom = cylinder.getNormal(curvedNearBottom);
@@ -112,8 +110,8 @@ class CylinderTests {
         assertEquals(new Vector(0, 1, 0), normalNearBottom,
                      "Cylinder curved normal (near bottom) must be radially outward");
 
-        // BV04: Curved-surface point whose t = height - epsilon (just below top cap)
-        //       Use (0,5,9): t=9, strictly on curved side.
+        // BV04: Curved-surface point just below the top cap (z = 9)
+        //       Point (0,5,9): it is on the curved side, one step below the top.
         //       Expected normal: outward radial = (0,1,0)
         Point curvedNearTop = new Point(0, 5, 9);
         Vector normalNearTop = cylinder.getNormal(curvedNearTop);

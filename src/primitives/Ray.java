@@ -72,15 +72,15 @@ public final class Ray {
     }
 
     /**
-     * Returns the point on this ray at the given scalar parameter.
+     * Returns the point that is {@code t} steps along this ray from its start.
      * <p>
-     * Computes {@code P₀ + t·v̂}. If {@code t} is so close to zero that
-     * the scaled direction vector would degenerate to the zero vector, the
-     * ray origin is returned instead to prevent an {@link IllegalArgumentException}.
+     * The result is the start point moved by {@code t} times the direction.
+     * If {@code t} is so close to zero that the move would produce a zero
+     * vector, the ray's start point is returned instead.
      * </p>
      *
-     * @param t the scalar parameter along the ray direction
-     * @return the point {@code P₀ + t·v̂}, or the ray origin when {@code t ≈ 0}
+     * @param t how far to move along the ray (can be negative)
+     * @return the point at distance {@code t} from the ray start
      */
     public Point getPoint(double t) {
         try {

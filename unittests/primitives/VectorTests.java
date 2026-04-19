@@ -206,7 +206,7 @@ class VectorTests {
     void testDotProduct() {
         // ============ Equivalence Partitions Tests ==============
 
-        // TC01: Dot product of two non-orthogonal vectors: (1,2,3)·(2,3,4) = 2+6+12 = 20
+        // TC01: Dot product of two regular vectors — expected result is 20
         assertEquals(20d, V_1_2_3.dotProduct(V_2_3_4), DELTA, ERROR_DOT);
 
         // =============== Boundary Values Tests ==================

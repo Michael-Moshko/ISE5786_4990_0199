@@ -40,7 +40,7 @@ public class Tube extends RadialGeometry {
 
     @Override
     public List<Point> findIntersections(Ray ray) {
-        // Tube intersection is a bonus; full implementation deferred.
+        // Tube intersection is not required at this stage.
         return null;
     }
 

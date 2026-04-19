@@ -2,6 +2,7 @@ package geometries.impl;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -53,7 +54,7 @@ class PlaneTests {
      */
     private static final Point P_IN = new Point(1, 1, 0);
     /**
-     * An unnormalized normal pointing along the Z axis.
+     * A normal vector that has not been scaled to length 1 yet, pointing along the Z axis.
      */
     private static final Vector V_Z_UNNORM = new Vector(0, 0, 5);
 
@@ -89,44 +90,44 @@ class PlaneTests {
     void testConstructorThreePoints() {
         // ============ Equivalence Partitions Tests ==============
 
-        // TC01: Three valid non-collinear, non-coincident points
+        // TC01: Three valid points that are not on the same line and not the same point
         assertDoesNotThrow(() -> new Plane(P_0, P_X3, P_Y4),
-                ERROR_CTOR + ": valid 3-point construction must not throw");
+                ERROR_CTOR + ": three good points must not throw");
         Plane plane = new Plane(P_0, P_X3, P_Y4);
         Vector normal = plane.getNormal(P_0);
         assertEquals(1d, normal.length(), DELTA,
                 ERROR_CTOR + ": normal must be unit length");
         assertEquals(0d, normal.dotProduct(P_X3.subtract(P_0)), DELTA,
-                ERROR_CTOR + ": normal must be orthogonal to edge P0->PX3");
+                ERROR_CTOR + ": normal must be perpendicular to the first edge");
         assertEquals(0d, normal.dotProduct(P_Y4.subtract(P_0)), DELTA,
-                ERROR_CTOR + ": normal must be orthogonal to edge P0->PY4");
+                ERROR_CTOR + ": normal must be perpendicular to the second edge");
 
         // =============== Boundary Values Tests ==================
 
-        // TC11: First and second points coincide — must throw
+        // TC11: First and second points are the same — must throw
         assertThrows(IllegalArgumentException.class,
                 () -> new Plane(P_0, P_0, P_Y4),
-                ERROR_CTOR + ": coincident points 1&2 must throw");
+                ERROR_CTOR + ": points 1 and 2 are the same, must throw");
 
-        // TC12: First and third points coincide — must throw
+        // TC12: First and third points are the same — must throw
         assertThrows(IllegalArgumentException.class,
                 () -> new Plane(P_0, P_X3, P_0),
-                ERROR_CTOR + ": coincident points 1&3 must throw");
+                ERROR_CTOR + ": points 1 and 3 are the same, must throw");
 
-        // TC13: Second and third points coincide — must throw
+        // TC13: Second and third points are the same — must throw
         assertThrows(IllegalArgumentException.class,
                 () -> new Plane(P_0, P_X3, P_X3),
-                ERROR_CTOR + ": coincident points 2&3 must throw");
+                ERROR_CTOR + ": points 2 and 3 are the same, must throw");
 
-        // TC14: All three points coincide — must throw
+        // TC14: All three points are the same — must throw
         assertThrows(IllegalArgumentException.class,
                 () -> new Plane(P_0, P_0, P_0),
-                ERROR_CTOR + ": all three coincident points must throw");
+                ERROR_CTOR + ": all three points are the same, must throw");
 
-        // TC15: Three collinear points — must throw (cross product is zero)
+        // TC15: All three points are on the same straight line — must throw
         assertThrows(IllegalArgumentException.class,
                 () -> new Plane(new Point(0, 0, 0), new Point(1, 0, 0), new Point(2, 0, 0)),
-                ERROR_CTOR + ": collinear points must throw");
+                ERROR_CTOR + ": three points on the same line must throw");
     }
 
     /**
@@ -167,6 +168,7 @@ class PlaneTests {
         // EP01: Ray intersects the plane (diagonal approach from below)
         List<Point> result = plane.findIntersections(
                 new Ray(new Point(0, 0, 0), new Vector(1, 1, 1)));
+        assertNotNull(result, "EP01: Ray crossing plane must return a non-null list");
         assertEquals(1, result.size(),
                 "EP01: Ray crossing plane must return 1 intersection point");
 
@@ -189,27 +191,28 @@ class PlaneTests {
 
         // BVA03: Ray is orthogonal to the plane and starts before it — 1 point
         result = plane.findIntersections(new Ray(new Point(0, 0, 0), new Vector(0, 0, 1)));
+        assertNotNull(result, "BVA03: Orthogonal ray before the plane must return a non-null list");
         assertEquals(1, result.size(),
                 "BVA03: Orthogonal ray starting before plane must return 1 point");
 
-        // BVA04: Ray is orthogonal, starts exactly on the plane — t=0, discarded → null
+        // BVA04: Ray goes straight into the plane and starts exactly on it — no forward hit
         assertNull(
             plane.findIntersections(new Ray(new Point(0, 0, 1), new Vector(0, 0, 1))),
-            "BVA04: Orthogonal ray starting on the plane must return null (t=0 discarded)");
+            "BVA04: Ray going straight through the plane, starting on it, must return null");
 
         // BVA05: Ray is orthogonal, starts after the plane — no forward intersection
         assertNull(
             plane.findIntersections(new Ray(new Point(0, 0, 2), new Vector(0, 0, 1))),
             "BVA05: Orthogonal ray starting after the plane must return null");
 
-        // BVA06: Ray is not parallel, starts on the plane (not at Q) — t=0, discarded
+        // BVA06: Ray starts on the plane but is not parallel to it — no forward hit
         assertNull(
             plane.findIntersections(new Ray(new Point(1, 0, 1), new Vector(1, 1, 1))),
-            "BVA06: Non-parallel ray starting on the plane must return null");
+            "BVA06: Ray starting on the plane (not parallel) must return null");
 
-        // BVA07: Ray starts at the plane's reference point Q — t=0, discarded
+        // BVA07: Ray starts exactly at the plane's own stored point — no forward hit
         assertNull(
             plane.findIntersections(new Ray(new Point(0, 0, 1), new Vector(1, 1, 1))),
-            "BVA07: Ray starting at reference point Q must return null");
+            "BVA07: Ray starting at the plane's stored point must return null");
     }
 }
