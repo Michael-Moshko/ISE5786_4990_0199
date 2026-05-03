@@ -1,6 +1,9 @@
 package primitives;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
@@ -10,6 +13,7 @@ import org.junit.jupiter.api.Test;
  * <ul>
  * <li>{@link Ray#Ray(Point, Vector)} constructor normalization</li>
  * <li>{@link Ray#getPoint(double)}</li>
+ * <li>{@link Ray#findClosestPoint(List)}</li>
  * </ul>
  * Tests follow the methodology of
  * Equivalence Partitions (EP) and Boundary Values (BVA).
@@ -72,5 +76,38 @@ class RayTests {
       // TC11: t = 0 — must return the ray origin itself (zero vector guard)
       assertEquals(new Point(1, 0, 0), ray.getPoint(0),
                    "getPoint() must return ray origin when t = 0");
+   }
+
+   /**
+    * Test method for {@link Ray#findClosestPoint(List)}.
+    * Verifies that the point closest to the ray origin is returned.
+    */
+   @Test
+   void testFindClosestPoint() {
+      Ray ray = new Ray(new Point(0, 0, 0), new Vector(0, 0, 1));
+
+      Point near   = new Point(0, 0, 1);
+      Point middle = new Point(0, 0, 3);
+      Point far    = new Point(0, 0, 10);
+
+      // ============ Equivalence Partitions Tests ==============
+
+      // TC01: Closest point is in the middle of the list
+      assertEquals(near, ray.findClosestPoint(List.of(middle, near, far)),
+                   "findClosestPoint() should return the middle element when it is closest");
+
+      // =============== Boundary Values Tests ==================
+
+      // TC11: Null list — must return null
+      assertNull(ray.findClosestPoint(null),
+                 "findClosestPoint() must return null for a null list");
+
+      // TC12: Closest point is first in the list
+      assertEquals(near, ray.findClosestPoint(List.of(near, middle, far)),
+                   "findClosestPoint() should return the first element when it is closest");
+
+      // TC13: Closest point is last in the list
+      assertEquals(near, ray.findClosestPoint(List.of(far, middle, near)),
+                   "findClosestPoint() should return the last element when it is closest");
    }
 }

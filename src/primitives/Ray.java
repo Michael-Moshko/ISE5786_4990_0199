@@ -1,5 +1,6 @@
 package primitives;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -88,5 +89,29 @@ public final class Ray {
         } catch (IllegalArgumentException e) {
             return _origin;
         }
+    }
+
+    /**
+     * Returns the point from the list that is closest to the start of this ray.
+     * <p>
+     * If the list is {@code null}, {@code null} is returned.
+     * </p>
+     *
+     * @param points a list of points to search; may be {@code null}
+     * @return the closest point to the ray origin, or {@code null} if the list is {@code null}
+     */
+    public Point findClosestPoint(List<Point> points) {
+        if (points == null)
+            return null;
+        Point closest = null;
+        double minDistSq = Double.POSITIVE_INFINITY;
+        for (Point p : points) {
+            double distSq = _origin.distanceSquared(p);
+            if (distSq < minDistSq) {
+                minDistSq = distSq;
+                closest = p;
+            }
+        }
+        return closest;
     }
 }

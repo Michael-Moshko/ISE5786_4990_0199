@@ -1,12 +1,13 @@
 package renderer;
 
-import static primitives.Util.isZero;
-
 import java.util.MissingResourceException;
-
+import primitives.Color;
 import primitives.Point;
 import primitives.Ray;
 import primitives.Vector;
+import scene.Scene;
+
+import static primitives.Util.isZero;
 
 /**
  * Represents a camera in the 3D scene.
@@ -26,49 +27,87 @@ public class Camera implements Cloneable {
     // Position and direction fields
     // -----------------------------------------------------------------------
 
-    /** The position of the camera in 3D space. */
+    /**
+     * The position of the camera in 3D space.
+     */
     private Point _p0;
 
-    /** The direction the camera is looking (unit vector). */
+    /**
+     * The direction the camera is looking (unit vector).
+     */
     private Vector _vTo;
 
-    /** The upward direction of the camera (unit vector, perpendicular to _vTo). */
+    /**
+     * The upward direction of the camera (unit vector, perpendicular to _vTo).
+     */
     private Vector _vUp;
 
-    /** The rightward direction (unit vector, computed from _vTo and _vUp). */
+    /**
+     * The rightward direction (unit vector, computed from _vTo and _vUp).
+     */
     private Vector _vRight;
 
     // -----------------------------------------------------------------------
     // View-plane settings
     // -----------------------------------------------------------------------
 
-    /** Distance from the camera to the view plane. Must be positive. */
+    /**
+     * Distance from the camera to the view plane. Must be positive.
+     */
     private double _distance;
 
-    /** Physical width of the view plane. Must be positive. */
+    /**
+     * Physical width of the view plane. Must be positive.
+     */
     private double _width;
 
-    /** Physical height of the view plane. Must be positive. */
+    /**
+     * Physical height of the view plane. Must be positive.
+     */
     private double _height;
 
-    /** Number of pixel columns (X resolution). Default is 1. */
+    /**
+     * Number of pixel columns (X resolution). Default is 1.
+     */
     private int _nX = 1;
 
-    /** Number of pixel rows (Y resolution). Default is 1. */
+    /**
+     * Number of pixel rows (Y resolution). Default is 1.
+     */
     private int _nY = 1;
 
     // -----------------------------------------------------------------------
     // Computed helper fields (filled in by build())
     // -----------------------------------------------------------------------
 
-    /** The center point of the view plane in 3D space. */
+    /**
+     * The center point of the view plane in 3D space.
+     */
     private Point _vpCenter;
 
-    /** The width of one pixel on the view plane. */
+    /**
+     * The width of one pixel on the view plane.
+     */
     private double _pixelWidth;
 
-    /** The height of one pixel on the view plane. */
+    /**
+     * The height of one pixel on the view plane.
+     */
     private double _pixelHeight;
+
+    // -----------------------------------------------------------------------
+    // Rendering fields (set by Builder)
+    // -----------------------------------------------------------------------
+
+    /**
+     * Writes pixel colours to the image file.
+     */
+    private ImageWriter _imageWriter;
+
+    /**
+     * Traces each ray and returns a colour.
+     */
+    private RayTracerBase _rayTracer;
 
     // -----------------------------------------------------------------------
     // Constructor
@@ -78,7 +117,8 @@ public class Camera implements Cloneable {
      * Private no-argument constructor.
      * Only the Builder is allowed to create a Camera object.
      */
-    private Camera() {}
+    private Camera() {
+    }
 
     // -----------------------------------------------------------------------
     // Factory method
@@ -124,6 +164,67 @@ public class Camera implements Cloneable {
     }
 
     // -----------------------------------------------------------------------
+    // Rendering methods
+    // -----------------------------------------------------------------------
+
+    /**
+     * Renders the full image by shooting a ray through every pixel.
+     * <p>
+     * Goes through all rows and columns and calls {@code castRay} for each pixel.
+     * </p>
+     *
+     * @return this camera (for chaining)
+     */
+    public Camera renderImage() {
+        for (int i = 0; i < _nY; i++)
+            for (int j = 0; j < _nX; j++)
+                castRay(j, i);
+        return this;
+    }
+
+    /**
+     * Draws a grid over the image.
+     * <p>
+     * Every pixel whose column or row index is a multiple of {@code interval}
+     * is painted with the given colour. All other pixels are left unchanged.
+     * </p>
+     *
+     * @param interval how many pixels between grid lines
+     * @param color    the colour of the grid lines
+     * @return this camera (for chaining)
+     */
+    public Camera printGrid(int interval, Color color) {
+        for (int i = 0; i < _nY; i++)
+            for (int j = 0; j < _nX; j++)
+                if (i % interval == 0 || j % interval == 0)
+                    _imageWriter.writePixel(j, i, color);
+        return this;
+    }
+
+    /**
+     * Saves the current image to a file.
+     *
+     * @param fileName the name of the file to save (without extension)
+     * @return this camera (for chaining)
+     */
+    public Camera writeToImage(String fileName) {
+        _imageWriter.writeToImage(fileName);
+        return this;
+    }
+
+    /**
+     * Shoots a ray through one pixel, traces it, and paints the pixel.
+     *
+     * @param xIndex the column of the pixel
+     * @param yIndex the row of the pixel
+     */
+    private void castRay(int xIndex, int yIndex) {
+        Ray ray = constructRay(xIndex, yIndex);
+        Color color = _rayTracer.traceRay(ray);
+        _imageWriter.writePixel(xIndex, yIndex, color);
+    }
+
+    // -----------------------------------------------------------------------
     // Builder — inner class
     // -----------------------------------------------------------------------
 
@@ -140,15 +241,23 @@ public class Camera implements Cloneable {
      */
     public static class Builder {
 
-        /** The camera object being built. */
+        /**
+         * The camera object being built.
+         */
         private final Camera _camera = new Camera();
 
         // Helper fields used while building — these are temporary
-        /** A helper up-direction hint. Set to the Y axis by default. */
+        /**
+         * A helper up-direction hint. Set to the Y axis by default.
+         */
         private Vector _vUpHint = new Vector(0, 1, 0);
-        /** A helper forward vector (can be null if target point was given). */
+        /**
+         * A helper forward vector (can be null if target point was given).
+         */
         private Vector _vToHelper = null;
-        /** A helper target point (can be null if forward vector was given). */
+        /**
+         * A helper target point (can be null if forward vector was given).
+         */
         private Point _targetHelper = null;
 
         /**
@@ -257,6 +366,35 @@ public class Camera implements Cloneable {
         }
 
         /**
+         * Sets the ray tracer and scene to use when rendering.
+         * <p>
+         * This also determines which scene the camera renders.
+         * </p>
+         *
+         * @param scene the scene to render
+         * @param type  the ray tracer type to use
+         * @return this Builder (for chaining)
+         */
+        public Builder setRayTracer(Scene scene, RayTracerType type) {
+            _camera._rayTracer = switch (type) {
+                case SIMPLE -> new SimpleRayTracer(scene);
+                default -> new SimpleRayTracer(scene);
+            };
+            return this;
+        }
+
+        /**
+         * Sets the ray tracer directly.
+         *
+         * @param rayTracer the ray tracer to use
+         * @return this Builder (for chaining)
+         */
+        public Builder setRayTracer(RayTracerBase rayTracer) {
+            _camera._rayTracer = rayTracer;
+            return this;
+        }
+
+        /**
          * Finishes building the camera.
          * <p>
          * Checks that all required values are set and valid, computes the
@@ -265,13 +403,14 @@ public class Camera implements Cloneable {
          * </p>
          *
          * @return the finished Camera object
-         * @throws MissingResourceException  if a required value was not set
-         * @throws IllegalArgumentException  if a value is invalid (e.g. negative)
+         * @throws MissingResourceException if a required value was not set
+         * @throws IllegalArgumentException if a value is invalid (e.g. negative)
          */
         public Camera build() {
             checkResolution();
             checkLocationAndDirection();
             checkViewPlane();
+            checkRayTracer();
             try {
                 return (Camera) _camera.clone();
             } catch (CloneNotSupportedException e) {
@@ -303,15 +442,10 @@ public class Camera implements Cloneable {
                         "Camera position was not set", "Camera", "_p0");
 
             // Figure out the forward vector
-            Vector vTo;
             if (_vToHelper != null) {
-                vTo = _vToHelper.normalize();
+                _camera._vTo = _vToHelper.normalize();
             } else if (_targetHelper != null) {
-                if (_camera._p0 == null)
-                    throw new MissingResourceException(
-                            "Camera position must be set before using a target point",
-                            "Camera", "_p0");
-                vTo = _targetHelper.subtract(_camera._p0).normalize();
+                _camera._vTo = _targetHelper.subtract(_camera._p0).normalize();
             } else {
                 throw new MissingResourceException(
                         "Camera direction was not set (no forward vector or target point)",
@@ -319,13 +453,8 @@ public class Camera implements Cloneable {
             }
 
             // Compute right and true-up from the forward vector and the up hint
-            // This uses: right = normalize(vTo × vUpHint), then up = normalize(right × vTo)
-            Vector vRight = vTo.crossProduct(_vUpHint).normalize();
-            Vector vUp = vRight.crossProduct(vTo).normalize();
-
-            _camera._vTo = vTo;
-            _camera._vRight = vRight;
-            _camera._vUp = vUp;
+            _camera._vRight = _camera._vTo.crossProduct(_vUpHint).normalize();
+            _camera._vUp = _camera._vRight.crossProduct(_camera._vTo).normalize();
         }
 
         /**
@@ -347,6 +476,17 @@ public class Camera implements Cloneable {
             // Compute the size of one pixel
             _camera._pixelWidth = _camera._width / _camera._nX;
             _camera._pixelHeight = _camera._height / _camera._nY;
+
+            // Create the image writer now that we know the resolution
+            _camera._imageWriter = new ImageWriter(_camera._nX, _camera._nY);
+        }
+
+        /**
+         * Makes sure a ray tracer was set. If not, uses a simple tracer with an empty scene.
+         */
+        private void checkRayTracer() {
+            if (_camera._rayTracer == null)
+                _camera._rayTracer = new SimpleRayTracer(new scene.Scene("default"));
         }
     }
 }
