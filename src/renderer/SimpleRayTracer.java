@@ -19,7 +19,7 @@ import scene.Scene;
  * scene, so every hit point returns the same colour.
  * </p>
  */
-public class SimpleRayTracer extends RayTracerBase {
+class SimpleRayTracer extends RayTracerBase {
 
     /**
      * Creates a simple ray tracer for the given scene.
@@ -43,12 +43,14 @@ public class SimpleRayTracer extends RayTracerBase {
      * Returns the colour at a given point in the scene.
      * <p>
      * At this stage only ambient light is considered, so the colour is the
-     * same for every point.
+     * same for every point. Future stages will use the point to compute
+     * local lighting, shadows, and reflections.
      * </p>
      *
-     * @param point the point to compute the colour for
+     * @param point the point to compute the colour for (used in later stages)
      * @return the colour at the point
      */
+    @SuppressWarnings("unused")
     private Color calcColor(Point point) {
         return _scene.ambientLight.getIntensity();
     }

@@ -4,6 +4,9 @@ import static java.awt.Color.YELLOW;
 
 import org.junit.jupiter.api.Test;
 
+import scene.JsonSceneParser;
+import scene.XmlSceneParser;
+
 import geometries.impl.Sphere;
 import geometries.impl.Triangle;
 import lighting.AmbientLight;
@@ -107,11 +110,7 @@ class RenderTests {
     * @return         the camera after rendering
     */
    Camera renderSceneXML(Camera.Builder builder, String xmlName) {
-      Scene scene = new Scene("Using XML");
-      // Parse from XML file into scene object instead of the new Scene above,
-      // Use the code you added in appropriate packages.
-      // ...
-      // NB: unit tests is not the correct place to put XML parsing code.
+      Scene scene = new XmlSceneParser().parse(xmlName);
 
       return builder //
          .setRayTracer(scene, RayTracerType.SIMPLE) //
@@ -128,11 +127,7 @@ class RenderTests {
     * @return          the camera after rendering
     */
    static Camera renderSceneJSON(Camera.Builder builder, String jsonName) {
-      Scene scene = new Scene("Using JSON");
-      // Parse from JSON file into scene object instead of the new Scene above,
-      // Use the code you added in appropriate packages.
-      // ...
-      // NB: unit tests is not the correct place to put JSON parsing code.
+      Scene scene = new JsonSceneParser().parse(jsonName);
 
       return builder //
          .setRayTracer(scene, RayTracerType.SIMPLE) //

@@ -120,6 +120,21 @@ public class Camera implements Cloneable {
     private Camera() {
     }
 
+    /**
+     * Creates and returns a copy of this camera.
+     * <p>
+     * This override is required because the class implements {@link Cloneable}.
+     * The Builder calls this method in {@code build()} to hand back a clean copy.
+     * </p>
+     *
+     * @return a shallow copy of this camera
+     * @throws CloneNotSupportedException never thrown in practice
+     */
+    @Override
+    protected Camera clone() throws CloneNotSupportedException {
+        return (Camera) super.clone();
+    }
+
     // -----------------------------------------------------------------------
     // Factory method
     // -----------------------------------------------------------------------
@@ -203,10 +218,15 @@ public class Camera implements Cloneable {
 
     /**
      * Saves the current image to a file.
+     * <p>
+     * Returns {@code this} so calls can be chained, but it is fine to discard
+     * the return value when this is the last step in a chain.
+     * </p>
      *
      * @param fileName the name of the file to save (without extension)
      * @return this camera (for chaining)
      */
+    @SuppressWarnings("UnusedReturnValue")
     public Camera writeToImage(String fileName) {
         _imageWriter.writeToImage(fileName);
         return this;
@@ -376,21 +396,10 @@ public class Camera implements Cloneable {
          * @return this Builder (for chaining)
          */
         public Builder setRayTracer(Scene scene, RayTracerType type) {
-            _camera._rayTracer = switch (type) {
-                case SIMPLE -> new SimpleRayTracer(scene);
-                default -> new SimpleRayTracer(scene);
-            };
-            return this;
-        }
-
-        /**
-         * Sets the ray tracer directly.
-         *
-         * @param rayTracer the ray tracer to use
-         * @return this Builder (for chaining)
-         */
-        public Builder setRayTracer(RayTracerBase rayTracer) {
-            _camera._rayTracer = rayTracer;
+            if (type == RayTracerType.SIMPLE)
+                _camera._rayTracer = new SimpleRayTracer(scene);
+            else
+                throw new IllegalArgumentException("Unknown ray tracer type: " + type);
             return this;
         }
 
@@ -412,9 +421,9 @@ public class Camera implements Cloneable {
             checkViewPlane();
             checkRayTracer();
             try {
-                return (Camera) _camera.clone();
+                return _camera.clone();
             } catch (CloneNotSupportedException e) {
-                return null;
+                return null; // Cannot happen — Camera implements Cloneable
             }
         }
 
@@ -486,7 +495,7 @@ public class Camera implements Cloneable {
          */
         private void checkRayTracer() {
             if (_camera._rayTracer == null)
-                _camera._rayTracer = new SimpleRayTracer(new scene.Scene("default"));
+                setRayTracer(new scene.Scene("test"), RayTracerType.SIMPLE);
         }
     }
 }

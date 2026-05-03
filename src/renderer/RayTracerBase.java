@@ -15,7 +15,7 @@ import scene.Scene;
  * fields or helper methods without breaking the existing code.
  * </p>
  */
-public abstract class RayTracerBase {
+abstract class RayTracerBase {
 
     /** The scene that rays are traced against. */
     protected final Scene _scene;
@@ -25,7 +25,7 @@ public abstract class RayTracerBase {
      *
      * @param scene the scene to trace rays in
      */
-    public RayTracerBase(Scene scene) {
+    RayTracerBase(Scene scene) {
         _scene = scene;
     }
 
@@ -35,5 +35,5 @@ public abstract class RayTracerBase {
      * @param ray the ray to trace
      * @return the colour seen along the ray
      */
-    public abstract Color traceRay(Ray ray);
+    abstract Color traceRay(Ray ray);
 }
