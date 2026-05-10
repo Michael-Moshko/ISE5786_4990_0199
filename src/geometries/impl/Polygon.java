@@ -6,6 +6,7 @@ import static primitives.Util.isZero;
 import java.util.List;
 
 import geometries.api.Geometry;
+import geometries.api.Intersectable.Intersection;
 import primitives.Point;
 import primitives.Ray;
 import primitives.Vector;
@@ -91,15 +92,16 @@ public class Polygon extends Geometry {
     }
 
     @Override
-    public List<Point> findIntersections(Ray ray) {
-        // Intersect with the supporting plane first
+    protected List<Intersection> calcIntersectionsHelper(Ray ray) {
+        // Intersect with the supporting plane first.
+        // Use findIntersections (the backward-compatible method) to get the point only.
         List<Point> planeHit = _plane.findIntersections(ray);
         if (planeHit == null) return null;
 
         Point p = planeHit.get(0);
         Vector n = _plane.getNormal(p);
 
-        // Use the Winding Number / Sign-consistency test across all edges:
+        // Use the sign-consistency test across all edges:
         // for each edge Vi→Vi+1, compute (Vi+1 - Vi) × (P - Vi) · n.
         // All must have the same sign; zero means the point is on an edge or vertex.
         double firstSign = 0;
@@ -133,6 +135,7 @@ public class Polygon extends Geometry {
                 return null;                   // opposite sign → outside polygon
             }
         }
-        return planeHit;
+        // Use 'this' (the polygon/triangle), not the plane
+        return List.of(new Intersection(this, p));
     }
 }

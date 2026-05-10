@@ -4,6 +4,7 @@ import static primitives.Util.alignZero;
 
 import java.util.List;
 
+import geometries.api.Intersectable.Intersection;
 import primitives.Point;
 import primitives.Ray;
 import primitives.Vector;
@@ -26,16 +27,16 @@ public final class Triangle extends Polygon {
      * @param p1 first vertex
      * @param p2 second vertex
      * @param p3 third vertex
-     * @throws IllegalArgumentException if the vertices are collinear or
-     *                                  otherwise do not form a valid triangle
+     * @throws IllegalArgumentException if the vertices are not valid triangle vertices
      */
     public Triangle(Point p1, Point p2, Point p3) {
         super(p1, p2, p3);
     }
 
     @Override
-    public List<Point> findIntersections(Ray ray) {
-        // Find the intersection with the supporting plane first
+    protected List<Intersection> calcIntersectionsHelper(Ray ray) {
+        // Find the intersection with the supporting plane first.
+        // Use findIntersections (backward-compatible) to get the point only.
         List<Point> planeHit = _plane.findIntersections(ray);
         if (planeHit == null) return null;
 
@@ -52,15 +53,14 @@ public final class Triangle extends Polygon {
         Vector v3 = p1.subtract(p3);
 
         // Vectors from each vertex to the intersection point.
-        // If the point coincides with a vertex, subtract() throws (zero vector) → return null.
+        // If the point is exactly at a vertex, subtract() throws (zero vector) → return null.
         Vector u1, u2, u3;
         try { u1 = p.subtract(p1); } catch (IllegalArgumentException e) { return null; }
         try { u2 = p.subtract(p2); } catch (IllegalArgumentException e) { return null; }
         try { u3 = p.subtract(p3); } catch (IllegalArgumentException e) { return null; }
 
-        // Cross products of edge × vertex-to-point; must all have same sign w.r.t. n
-        // If p coincides with a vertex the subtraction produces a zero vector, which
-        // means the point is on the boundary — return null per project rules.
+        // Cross products of edge × vertex-to-point; must all have same sign w.r.t. n.
+        // If the result is a zero vector the point is on a boundary — return null.
         double d1, d2, d3;
         try {
             d1 = alignZero(v1.crossProduct(u1).dotProduct(n));
@@ -75,6 +75,7 @@ public final class Triangle extends Polygon {
 
         // All same sign → point is strictly inside the triangle
         return (d1 > 0 && d2 > 0 && d3 > 0) || (d1 < 0 && d2 < 0 && d3 < 0)
-               ? List.of(p) : null;
+               // Use 'this' (the triangle), not the plane
+               ? List.of(new Intersection(this, p)) : null;
     }
 }

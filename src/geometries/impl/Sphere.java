@@ -5,6 +5,8 @@ import static primitives.Util.isZero;
 
 import java.util.List;
 
+import geometries.api.Geometry;
+import geometries.api.Intersectable.Intersection;
 import primitives.Point;
 import primitives.Ray;
 import primitives.Vector;
@@ -36,7 +38,7 @@ public final class Sphere extends RadialGeometry {
     }
 
     @Override
-    public List<Point> findIntersections(Ray ray) {
+    protected List<Intersection> calcIntersectionsHelper(Ray ray) {
         Point p0 = ray.origin();
         Vector v = ray.direction();
 
@@ -46,7 +48,7 @@ public final class Sphere extends RadialGeometry {
             u = _center.subtract(p0);
         } catch (IllegalArgumentException e) {
             // Ray starts exactly at the center — one hit at the far surface
-            return List.of(ray.getPoint(_radius));
+            return List.of(new Intersection(this, ray.getPoint(_radius)));
         }
 
         // How far along the ray is the closest point to the center
@@ -64,10 +66,11 @@ public final class Sphere extends RadialGeometry {
         // Both hits are behind the ray start — nothing to return
         if (t2 <= 0) return null;
         // First hit is behind the ray start — return only the second hit
-        if (t1 <= 0) return List.of(ray.getPoint(t2));
+        if (t1 <= 0) return List.of(new Intersection(this, ray.getPoint(t2)));
         // Ray just touches the surface at one point (tangent)
-        if (isZero(t1 - t2)) return List.of(ray.getPoint(t1));
-        return List.of(ray.getPoint(t1), ray.getPoint(t2));
+        if (isZero(t1 - t2)) return List.of(new Intersection(this, ray.getPoint(t1)));
+        return List.of(new Intersection(this, ray.getPoint(t1)),
+                       new Intersection(this, ray.getPoint(t2)));
     }
 
     @Override

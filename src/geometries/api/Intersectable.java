@@ -9,8 +9,8 @@ import primitives.Ray;
  * Base class for all shapes that a ray can hit.
  * <p>
  * Every shape that is added to the scene must extend this class and
- * implement {@link #findIntersections(Ray)}, which gives back the
- * points where the ray hits the shape.
+ * implement {@link #calcIntersectionsHelper(Ray)}, which returns the
+ * intersections where the ray hits the shape together with the shape itself.
  * </p>
  * <p>
  * This is an abstract class instead of an interface so that we can
@@ -22,14 +22,94 @@ import primitives.Ray;
 public abstract class Intersectable {
 
     /**
+     * Holds a single intersection: the point where a ray hit a shape, and
+     * the shape that was hit.
+     * <p>
+     * This class is used instead of a plain {@link Point} so that later
+     * stages can access the hit shape's material, emission, and normal
+     * without recalculating them.
+     * </p>
+     */
+    public static final class Intersection {
+
+        /** The shape that was hit. */
+        public final Geometry geometry;
+
+        /** The point on the shape where the ray hit. */
+        public final Point point;
+
+        /**
+         * Creates a new intersection record from a shape and a hit point.
+         *
+         * @param geometry the shape that was hit
+         * @param point    the hit point on the shape
+         */
+        public Intersection(Geometry geometry, Point point) {
+            this.geometry = geometry;
+            this.point    = point;
+        }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Intersection other)) return false;
+            // Geometries are compared by reference (same object), points by value
+            return geometry == other.geometry && point.equals(other.point);
+        }
+
+        @Override
+        public String toString() {
+            return "Intersection{geometry=" + geometry + ", point=" + point + "}";
+        }
+    }
+
+    /**
+     * Returns all intersections between the given ray and this shape.
+     * <p>
+     * Each result includes both the hit point and the shape that was hit.
+     * Only intersections in front of the ray's starting point are returned.
+     * </p>
+     * <p>
+     * This is the only method that subclasses must override. The public
+     * methods {@link #calcIntersections(Ray)} and {@link #findIntersections(Ray)}
+     * both call this method.
+     * </p>
+     *
+     * @param ray the ray to check for hits
+     * @return a list of intersections, or {@code null} if the ray misses
+     */
+    protected abstract List<Intersection> calcIntersectionsHelper(Ray ray);
+
+    /**
+     * Returns all intersections between the given ray and this shape.
+     * <p>
+     * Each result pairs the hit point with the shape that was hit.
+     * Only intersections in front of the ray's starting point are returned.
+     * </p>
+     *
+     * @param ray the ray to check for hits
+     * @return a list of intersections, or {@code null} if the ray misses
+     */
+    public final List<Intersection> calcIntersections(Ray ray) {
+        return calcIntersectionsHelper(ray);
+    }
+
+    /**
      * Returns all points where the given ray hits this shape.
      * <p>
-     * Only points that are in front of the ray's starting point are returned.
-     * Points that are exactly at the start or behind it are ignored.
+     * This method is kept for backward compatibility. Use
+     * {@link #calcIntersections(Ray)} when you also need the hit shape.
+     * Only points in front of the ray's starting point are returned.
      * </p>
      *
      * @param ray the ray to check for hits
      * @return a list of hit points, or {@code null} if the ray misses
      */
-    public abstract List<Point> findIntersections(Ray ray);
+    public final List<Point> findIntersections(Ray ray) {
+        var intersections = calcIntersections(ray);
+        return intersections == null ? null
+            : intersections.stream()
+                           .map(intersection -> intersection.point)
+                           .toList();
+    }
 }

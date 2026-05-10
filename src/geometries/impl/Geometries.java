@@ -4,14 +4,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 import geometries.api.Intersectable;
-import primitives.Point;
+import geometries.api.Intersectable.Intersection;
 import primitives.Ray;
 
 /**
  * A container that holds several shapes and treats them as one scene.
  * <p>
- * When you call {@link #findIntersections}, it checks each shape in the list
- * and collects all the hit points together.
+ * When you call {@link #calcIntersections}, it checks each shape in the list
+ * and collects all the intersections together.
  * </p>
  *
  * @author Michael
@@ -50,13 +50,14 @@ public class Geometries extends Intersectable {
     }
 
     @Override
-    public List<Point> findIntersections(Ray ray) {
-        List<Point> result = null;
+    protected List<Intersection> calcIntersectionsHelper(Ray ray) {
+        List<Intersection> result = null;
         for (Intersectable geo : _geometries) {
-            List<Point> hits = geo.findIntersections(ray);
+            // Always call the public calcIntersections, not the protected helper
+            List<Intersection> hits = geo.calcIntersections(ray);
             if (hits != null) {
-                if (result == null) result = new ArrayList<>();
-                result.addAll(hits);
+                if (result == null) result = new ArrayList<>(hits);
+                else result.addAll(hits);
             }
         }
         return result;

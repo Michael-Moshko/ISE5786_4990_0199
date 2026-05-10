@@ -6,6 +6,7 @@ import static primitives.Util.isZero;
 import java.util.List;
 
 import geometries.api.Geometry;
+import geometries.api.Intersectable.Intersection;
 import primitives.Point;
 import primitives.Ray;
 import primitives.Vector;
@@ -71,14 +72,14 @@ public final class Plane extends Geometry {
     }
 
     @Override
-    public List<Point> findIntersections(Ray ray) {
+    protected List<Intersection> calcIntersectionsHelper(Ray ray) {
         Vector v = ray.direction();
         double nv = _normal.dotProduct(v);
         // The ray is parallel to the plane (or lies inside it) — no intersection
         if (isZero(nv)) return null;
 
-        // Find how far along the ray the hit point is
-        // Guard: if the ray starts exactly at the reference point, t = 0, so no hit
+        // Find how far along the ray the hit point is.
+        // Guard: if the ray starts exactly at the reference point, t = 0, so no hit.
         Vector qMinusP0;
         try {
             qMinusP0 = _point.subtract(ray.origin());
@@ -88,7 +89,7 @@ public final class Plane extends Geometry {
         }
 
         double t = alignZero(_normal.dotProduct(qMinusP0) / nv);
-        return t <= 0 ? null : List.of(ray.getPoint(t));
+        return t <= 0 ? null : List.of(new Intersection(this, ray.getPoint(t)));
     }
 
     @Override

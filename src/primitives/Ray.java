@@ -3,6 +3,8 @@ package primitives;
 import java.util.List;
 import java.util.Objects;
 
+import geometries.api.Intersectable.Intersection;
+
 /**
  * Represents a ray (half-line) in 3D space, defined by an origin point and a
  * direction vector.
@@ -92,26 +94,48 @@ public final class Ray {
     }
 
     /**
+     * Returns the intersection from the list that is closest to the start of
+     * this ray.
+     * <p>
+     * If the list is {@code null} or empty, {@code null} is returned.
+     * Uses squared distances to avoid unnecessary square-root calculations.
+     * </p>
+     *
+     * @param intersections a list of intersections to search; may be {@code null}
+     * @return the closest intersection to the ray origin, or {@code null} if the
+     *         list is {@code null} or empty
+     */
+    public Intersection findClosestIntersection(List<Intersection> intersections) {
+        if (intersections == null)
+            return null;
+        Intersection closest = null;
+        double minDistSq = Double.POSITIVE_INFINITY;
+        for (Intersection hit : intersections) {
+            double distSq = _origin.distanceSquared(hit.point);
+            if (distSq < minDistSq) {
+                minDistSq = distSq;
+                closest = hit;
+            }
+        }
+        return closest;
+    }
+
+    /**
      * Returns the point from the list that is closest to the start of this ray.
      * <p>
      * If the list is {@code null}, {@code null} is returned.
+     * This method reuses {@link #findClosestIntersection} to avoid duplicating logic.
      * </p>
      *
      * @param points a list of points to search; may be {@code null}
      * @return the closest point to the ray origin, or {@code null} if the list is {@code null}
      */
     public Point findClosestPoint(List<Point> points) {
-        if (points == null)
-            return null;
-        Point closest = null;
-        double minDistSq = Double.POSITIVE_INFINITY;
-        for (Point p : points) {
-            double distSq = _origin.distanceSquared(p);
-            if (distSq < minDistSq) {
-                minDistSq = distSq;
-                closest = p;
-            }
-        }
-        return closest;
+        return points == null ? null
+            : findClosestIntersection(
+                points.stream()
+                      .map(point -> new Intersection(null, point))
+                      .toList()
+              ).point;
     }
 }

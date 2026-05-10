@@ -1,22 +1,21 @@
 package renderer;
 
-import java.util.List;
+import static geometries.api.Intersectable.Intersection;
 
 import primitives.Color;
-import primitives.Point;
 import primitives.Ray;
 import scene.Scene;
 
 /**
  * A basic ray tracer.
  * <p>
- * For each ray, it finds the closest intersection point in the scene and
- * returns the colour at that point. If the ray hits nothing, it returns
- * the scene background colour.
+ * For each ray, it finds the closest intersection in the scene and returns the
+ * colour at that point. If the ray hits nothing, it returns the scene
+ * background colour.
  * </p>
  * <p>
- * At this stage the colour is determined only by the ambient light of the
- * scene, so every hit point returns the same colour.
+ * The colour at each hit point is the sum of the scene's ambient light
+ * (scaled by the shape's material factor) and the shape's own emission colour.
  * </p>
  */
 class SimpleRayTracer extends RayTracerBase {
@@ -32,26 +31,26 @@ class SimpleRayTracer extends RayTracerBase {
 
     @Override
     public Color traceRay(Ray ray) {
-        List<Point> intersections = _scene.geometries.findIntersections(ray);
+        var intersections = _scene.geometries.calcIntersections(ray);
         if (intersections == null)
             return _scene.background;
-        Point closest = ray.findClosestPoint(intersections);
+        Intersection closest = ray.findClosestIntersection(intersections);
         return calcColor(closest);
     }
 
     /**
-     * Returns the colour at a given point in the scene.
+     * Returns the colour at a given intersection point.
      * <p>
-     * At this stage only ambient light is considered, so the colour is the
-     * same for every point. Future stages will use the point to compute
-     * local lighting, shadows, and reflections.
+     * The colour is the sum of the ambient light (scaled by the shape's
+     * ambient factor) and the shape's own emission colour.
+     * Future stages will add local lighting, shadows, and reflections.
      * </p>
      *
-     * @param point the point to compute the colour for (used in later stages)
-     * @return the colour at the point
+     * @param intersection the intersection whose colour we want
+     * @return the colour at that intersection
      */
-    @SuppressWarnings("unused")
-    private Color calcColor(Point point) {
-        return _scene.ambientLight.getIntensity();
+    private Color calcColor(Intersection intersection) {
+        return _scene.ambientLight.getIntensity()
+                                  .add(intersection.geometry.getEmission());
     }
 }

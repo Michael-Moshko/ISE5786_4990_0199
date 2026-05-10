@@ -6,6 +6,7 @@ import static primitives.Util.isZero;
 import java.util.ArrayList;
 import java.util.List;
 
+import geometries.api.Intersectable.Intersection;
 import primitives.Point;
 import primitives.Ray;
 import primitives.Vector;
@@ -70,29 +71,29 @@ public final class Cylinder extends Tube {
     }
 
     @Override
-    public List<Point> findIntersections(Ray ray) {
+    protected List<Intersection> calcIntersectionsHelper(Ray ray) {
         Vector dir = _axis.direction();
         Point  p0  = _axis.origin();
 
-        List<Point> result = null;
+        List<Intersection> result = null;
 
-        // --- 1. Lateral surface (delegate to infinite tube) ---
-        List<Point> tubeHits = super.findIntersections(ray);
+        // --- 1. Lateral surface (delegate to the tube's public method) ---
+        List<Intersection> tubeHits = super.calcIntersections(ray);
         if (tubeHits != null) {
-            for (Point p : tubeHits) {
-                // Keep only hits whose t-parameter along the axis is in (0, height)
-                double tAxis = alignZero(dir.dotProduct(p.subtract(p0)));
+            for (Intersection hit : tubeHits) {
+                // Keep only hits whose position along the axis is between 0 and height
+                double tAxis = alignZero(dir.dotProduct(hit.point.subtract(p0)));
                 if (tAxis > 0 && alignZero(tAxis - _height) < 0) {
                     if (result == null) result = new ArrayList<>();
-                    result.add(p);
+                    result.add(new Intersection(this, hit.point));
                 }
             }
         }
 
-        // --- 2. Bottom cap (z = 0 plane, normal = -dir, reference point = p0) ---
+        // --- 2. Bottom cap (reference point = p0, normal = -dir) ---
         result = checkCap(ray, p0, dir.scale(-1), result);
 
-        // --- 3. Top cap (z = height plane, normal = +dir, reference point = p0 + height*dir) ---
+        // --- 3. Top cap (reference point = p0 + height*dir, normal = +dir) ---
         Point topCenter = p0.add(dir.scale(_height));
         result = checkCap(ray, topCenter, dir, result);
 
@@ -104,7 +105,7 @@ public final class Cylinder extends Tube {
      * <p>
      * A cap intersection is accepted only if it falls strictly inside the
      * cap disc (distance from centre &lt; radius). Points exactly on the rim
-     * (tangent to the junction) are excluded per project rules.
+     * are excluded per project rules.
      * </p>
      *
      * @param ray    the ray to intersect
@@ -113,7 +114,7 @@ public final class Cylinder extends Tube {
      * @param result the accumulated result list (may be {@code null})
      * @return the updated result list (or {@code null} if still no hits)
      */
-    private List<Point> checkCap(Ray ray, Point center, Vector normal, List<Point> result) {
+    private List<Intersection> checkCap(Ray ray, Point center, Vector normal, List<Intersection> result) {
         double nv = normal.dotProduct(ray.direction());
         if (isZero(nv)) return result; // ray parallel to cap plane
 
@@ -132,7 +133,7 @@ public final class Cylinder extends Tube {
         double distSq = alignZero(hit.distanceSquared(center));
         if (distSq < _radiusSquared) {
             if (result == null) result = new ArrayList<>();
-            result.add(hit);
+            result.add(new Intersection(this, hit));
         }
         return result;
     }

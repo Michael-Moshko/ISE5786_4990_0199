@@ -2,6 +2,7 @@ package geometries.impl;
 
 import java.util.List;
 
+import geometries.api.Intersectable.Intersection;
 import primitives.Point;
 import primitives.Ray;
 import primitives.Vector;
@@ -33,13 +34,13 @@ public class Tube extends RadialGeometry {
         Vector dir = _axis.direction();
         Point p0 = _axis.origin();
         double t = dir.dotProduct(point.subtract(p0));
-        // When t is zero the projection O equals p0 exactly; use it directly.
+        // When t is zero the projection equals p0 exactly; use it directly.
         Point o = primitives.Util.isZero(t) ? p0 : p0.add(dir.scale(t));
         return point.subtract(o).normalize();
     }
 
     @Override
-    public List<Point> findIntersections(Ray ray) {
+    protected List<Intersection> calcIntersectionsHelper(Ray ray) {
         // Tube intersection is a bonus; full implementation deferred.
         return null;
     }
