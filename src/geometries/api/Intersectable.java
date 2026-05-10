@@ -2,6 +2,7 @@ package geometries.api;
 
 import java.util.List;
 
+import primitives.Material;
 import primitives.Point;
 import primitives.Ray;
 
@@ -39,6 +40,17 @@ public abstract class Intersectable {
         public final Point point;
 
         /**
+         * The material of the shape that was hit.
+         * <p>
+         * This is read from the geometry when the intersection is created.
+         * If the geometry is {@code null} (which happens when a plain
+         * {@link Point} is converted to an intersection inside
+         * {@code findClosestPoint}), a default material is used instead.
+         * </p>
+         */
+        public final Material material;
+
+        /**
          * Creates a new intersection record from a shape and a hit point.
          *
          * @param geometry the shape that was hit
@@ -47,6 +59,7 @@ public abstract class Intersectable {
         public Intersection(Geometry geometry, Point point) {
             this.geometry = geometry;
             this.point    = point;
+            this.material = (geometry != null) ? geometry.getMaterial() : new Material();
         }
 
         @Override
