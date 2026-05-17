@@ -6,10 +6,6 @@ package primitives;
  * This is a plain data structure (PDS): all fields are public, there are no
  * getters, and the setters return {@code this} so they can be chained.
  * </p>
- * <p>
- * At the moment, only the ambient attenuation factor {@link #kA} is stored
- * here. More coefficients (diffuse, specular, …) will be added in later stages.
- * </p>
  */
 public class Material {
 
@@ -31,6 +27,31 @@ public class Material {
     public Double3 kA = Double3.ONE;
 
     /**
+     * How much of the incoming light this material scatters in all directions (diffuse).
+     * <p>
+     * A value of {@code (0,0,0)} (the default) means no diffuse reflection.
+     * </p>
+     */
+    public Double3 kD = Double3.ZERO;
+
+    /**
+     * How much of the incoming light this material reflects as a sharp highlight (specular).
+     * <p>
+     * A value of {@code (0,0,0)} (the default) means no specular reflection.
+     * </p>
+     */
+    public Double3 kS = Double3.ZERO;
+
+    /**
+     * How sharp and focused the specular highlight is.
+     * <p>
+     * Higher values create a smaller, sharper highlight.
+     * A value of {@code 0} means no shininess.
+     * </p>
+     */
+    public int nShininess = 0;
+
+    /**
      * Sets the ambient attenuation factor using separate RGB components.
      *
      * @param kA the new ambient factor as a {@link Double3}
@@ -49,6 +70,64 @@ public class Material {
      */
     public Material setKA(double kA) {
         this.kA = new Double3(kA);
+        return this;
+    }
+
+    /**
+     * Sets the diffuse reflection factor using separate RGB components.
+     *
+     * @param kD the new diffuse factor as a {@link Double3}
+     * @return this material, to allow chained calls
+     */
+    public Material setKD(Double3 kD) {
+        this.kD = kD;
+        return this;
+    }
+
+    /**
+     * Sets the diffuse reflection factor to the same value for all channels.
+     *
+     * @param kD the new diffuse factor applied equally to R, G, and B
+     * @return this material, to allow chained calls
+     */
+    public Material setKD(double kD) {
+        this.kD = new Double3(kD);
+        return this;
+    }
+
+    /**
+     * Sets the specular reflection factor using separate RGB components.
+     *
+     * @param kS the new specular factor as a {@link Double3}
+     * @return this material, to allow chained calls
+     */
+    public Material setKS(Double3 kS) {
+        this.kS = kS;
+        return this;
+    }
+
+    /**
+     * Sets the specular reflection factor to the same value for all channels.
+     *
+     * @param kS the new specular factor applied equally to R, G, and B
+     * @return this material, to allow chained calls
+     */
+    public Material setKS(double kS) {
+        this.kS = new Double3(kS);
+        return this;
+    }
+
+    /**
+     * Sets how sharp and focused the specular highlight is.
+     * <p>
+     * Higher values create a smaller, sharper highlight.
+     * </p>
+     *
+     * @param shininess the shininess exponent (should be a positive integer)
+     * @return this material, to allow chained calls
+     */
+    public Material setShininess(int shininess) {
+        this.nShininess = shininess;
         return this;
     }
 }

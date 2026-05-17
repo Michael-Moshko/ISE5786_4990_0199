@@ -1,14 +1,19 @@
 package scene;
 
+import java.util.LinkedList;
+import java.util.List;
+
 import geometries.impl.Geometries;
 import lighting.AmbientLight;
+import lighting.LightSource;
 import primitives.Color;
 
 /**
  * Holds all the data that makes up a scene.
  * <p>
- * A scene contains the geometry of objects, a background colour, and an
- * ambient light setting. This class only stores data — it has no logic.
+ * A scene contains the geometry of objects, a background colour, an
+ * ambient light setting, and a list of external light sources.
+ * This class only stores data — it has no logic.
  * All fields are {@code public} so they can be read and written directly.
  * </p>
  * <p>
@@ -28,6 +33,15 @@ public class Scene {
 
     /** All the geometric objects in this scene. Never null. */
     public Geometries geometries = new Geometries();
+
+    /**
+     * All the external light sources in this scene.
+     * <p>
+     * The renderer loops over this list and adds each light's contribution
+     * to every visible surface point.
+     * </p>
+     */
+    public List<LightSource> lights = new LinkedList<>();
 
     /**
      * Creates a new scene with the given name.
@@ -71,6 +85,17 @@ public class Scene {
      */
     public Scene setGeometries(Geometries geometries) {
         this.geometries = geometries;
+        return this;
+    }
+
+    /**
+     * Sets the list of external light sources for this scene.
+     *
+     * @param lights the list of light sources to use
+     * @return this scene (for chaining)
+     */
+    public Scene setLights(List<LightSource> lights) {
+        this.lights = lights;
         return this;
     }
 }

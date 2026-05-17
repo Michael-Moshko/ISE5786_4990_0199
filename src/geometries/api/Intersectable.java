@@ -2,9 +2,11 @@ package geometries.api;
 
 import java.util.List;
 
+import lighting.LightSource;
 import primitives.Material;
 import primitives.Point;
 import primitives.Ray;
+import primitives.Vector;
 
 /**
  * Base class for all shapes that a ray can hit.
@@ -49,6 +51,26 @@ public abstract class Intersectable {
          * </p>
          */
         public final Material material;
+
+        // ---- fields filled in during lighting calculations (Stage 7) ----
+
+        /** The direction from the camera toward this hit point. Set by the ray tracer. */
+        public Vector v;
+
+        /** The surface normal at this hit point. Set by the ray tracer. */
+        public Vector normal;
+
+        /** The dot product of {@code v} and {@code normal}. Set by the ray tracer. */
+        public double vNormal;
+
+        /** The light source currently being calculated. Set by the ray tracer. */
+        public LightSource light;
+
+        /** The direction from the current light to this hit point. Set by the ray tracer. */
+        public Vector l;
+
+        /** The dot product of {@code l} and {@code normal}. Set by the ray tracer. */
+        public double lNormal;
 
         /**
          * Creates a new intersection record from a shape and a hit point.

@@ -12,7 +12,7 @@ import primitives.Color;
  * This class is immutable.
  * </p>
  */
-public final class AmbientLight {
+public final class AmbientLight extends Light {
 
     /**
      * Constant for "no ambient light" — intensity is black (zero).
@@ -20,24 +20,12 @@ public final class AmbientLight {
      */
     public static final AmbientLight NONE = new AmbientLight(Color.BLACK);
 
-    /** The colour and strength of this ambient light. */
-    private final Color _intensity;
-
     /**
      * Creates an ambient light with the given intensity.
      *
-     * @param intensity the colour and strength of the light
+     * @param intensity the colour and strength of the ambient light
      */
     public AmbientLight(Color intensity) {
-        _intensity = intensity;
-    }
-
-    /**
-     * Returns the intensity of this ambient light.
-     *
-     * @return the colour and strength of the light
-     */
-    public Color getIntensity() {
-        return _intensity;
+        super(intensity);
     }
 }
