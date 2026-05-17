@@ -2,13 +2,12 @@ package renderer;
 
 import static geometries.api.Intersectable.Intersection;
 import static primitives.Util.alignZero;
-import static primitives.Util.isZero;
 
+import lighting.LightSource;
 import primitives.Color;
 import primitives.Double3;
 import primitives.Ray;
 import primitives.Vector;
-import lighting.LightSource;
 import scene.Scene;
 
 /**
@@ -45,56 +44,15 @@ class SimpleRayTracer extends RayTracerBase {
     }
 
     // -----------------------------------------------------------------------
-    // Preprocessing helpers — fill in the Intersection cache
-    // -----------------------------------------------------------------------
-
-    /**
-     * Fills in the view-direction and normal fields of the intersection.
-     * <p>
-     * If the ray is parallel to the surface (dot product is zero), there is
-     * no meaningful lighting, and this method returns {@code false}.
-     * </p>
-     *
-     * @param intersection the intersection to prepare
-     * @param v            the direction of the ray that hit the surface
-     * @return {@code true} if lighting should be computed; {@code false} if the
-     *         ray is parallel to the surface
-     */
-    private boolean preprocessIntersection(Intersection intersection, Vector v) {
-        intersection.v = v;
-        intersection.normal = intersection.geometry.getNormal(intersection.point);
-        intersection.vNormal = alignZero(intersection.v.dotProduct(intersection.normal));
-        return !isZero(intersection.vNormal);
-    }
-
-    /**
-     * Fills in the light-direction and dot-product fields of the intersection.
-     * <p>
-     * Returns {@code true} only when the light and the camera are on the same
-     * side of the surface. If they are on opposite sides, the light does not
-     * reach this point from this viewing angle, and the caller should skip it.
-     * </p>
-     *
-     * @param intersection the intersection to prepare
-     * @param light        the light source to process
-     * @return {@code true} if the light contributes to this point
-     */
-    private boolean preprocessLightSource(Intersection intersection, LightSource light) {
-        intersection.light = light;
-        intersection.l = light.getL(intersection.point);
-        intersection.lNormal = alignZero(intersection.l.dotProduct(intersection.normal));
-        return intersection.lNormal * intersection.vNormal > 0;
-    }
-
-    // -----------------------------------------------------------------------
     // Colour calculation
     // -----------------------------------------------------------------------
 
     /**
      * Returns the colour at the given intersection point.
      * <p>
-     * Combines ambient light, emission, and local lighting effects.
-     * If the ray is parallel to the surface, black is returned.
+     * Combines ambient light, the object's emission, and the contributions
+     * from all external light sources using the Phong model.
+     * Returns black if the ray is parallel to the surface.
      * </p>
      *
      * @param intersection the intersection whose colour we want
@@ -112,8 +70,10 @@ class SimpleRayTracer extends RayTracerBase {
     /**
      * Computes the local colour contributions at the intersection.
      * <p>
-     * Adds the object's emission colour and the diffuse and specular
-     * contributions from every light source in the scene.
+     * Starts with the object's own emission colour, then adds the diffuse
+     * and specular contributions from every light source in the scene.
+     * A light source is skipped when it is on the opposite side of the
+     * surface from the camera.
      * </p>
      *
      * @param intersection the intersection (with {@code normal} and {@code v} already set)
@@ -136,9 +96,8 @@ class SimpleRayTracer extends RayTracerBase {
     /**
      * Computes the diffuse reflection component at the intersection.
      * <p>
-     * The diffuse component is the material's diffuse factor multiplied by
-     * the absolute value of the dot product between the light direction and
-     * the surface normal.
+     * The result is the material's diffuse factor scaled by the absolute
+     * value of the angle between the light direction and the surface normal.
      * </p>
      *
      * @param intersection the intersection (with {@code lNormal} already set)
@@ -151,21 +110,22 @@ class SimpleRayTracer extends RayTracerBase {
     /**
      * Computes the specular (highlight) reflection component at the intersection.
      * <p>
-     * The specular component depends on how closely the reflection of the light
-     * direction lines up with the view direction.
+     * The result depends on how closely the reflected light direction lines up
+     * with the view direction. The shininess exponent controls how sharp the
+     * highlight is.
      * </p>
      *
      * @param intersection the intersection (with {@code l}, {@code normal},
-     *                     {@code v}, {@code lNormal}, and {@code nShininess} available)
+     *                     {@code v}, and {@code lNormal} already set)
      * @return the specular scaling factor for each colour channel
      */
     private Double3 calcSpecular(Intersection intersection) {
-        // Compute the reflection of the light direction around the surface normal.
-        // r = l - 2 * (l · n) * n
+        // Reflect the light direction around the surface normal: r = l - 2*(l·n)*n
         Vector r = intersection.l.subtract(
             intersection.normal.scale(2 * intersection.lNormal)
         );
-        // The specular value is max(0, -v · r) raised to the shininess power.
+        // The highlight grows as the reflected ray lines up with the view ray.
+        // We negate v because v points toward the surface (away from the camera).
         double vr = alignZero(-intersection.v.dotProduct(r));
         if (vr <= 0)
             return Double3.ZERO;

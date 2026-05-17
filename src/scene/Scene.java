@@ -1,6 +1,6 @@
 package scene;
 
-import java.util.LinkedList;
+import java.util.ArrayList;
 import java.util.List;
 
 import geometries.impl.Geometries;
@@ -41,7 +41,7 @@ public class Scene {
      * to every visible surface point.
      * </p>
      */
-    public List<LightSource> lights = new LinkedList<>();
+    public List<LightSource> lights = new ArrayList<>();
 
     /**
      * Creates a new scene with the given name.
@@ -85,17 +85,6 @@ public class Scene {
      */
     public Scene setGeometries(Geometries geometries) {
         this.geometries = geometries;
-        return this;
-    }
-
-    /**
-     * Sets the list of external light sources for this scene.
-     *
-     * @param lights the list of light sources to use
-     * @return this scene (for chaining)
-     */
-    public Scene setLights(List<LightSource> lights) {
-        this.lights = lights;
         return this;
     }
 }

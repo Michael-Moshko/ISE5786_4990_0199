@@ -47,5 +47,6 @@ C:\Projects\ISE5789_4990_0199\ISE5789_4990_0199\unittests\renderer\CameraInterse
 C:\Projects\ISE5789_4990_0199\ISE5789_4990_0199\unittests\renderer\CameraTests.java
 C:\Projects\ISE5789_4990_0199\ISE5789_4990_0199\unittests\renderer\ImageWriterTests.java
 C:\Projects\ISE5789_4990_0199\ISE5789_4990_0199\unittests\renderer\LightsTests.java
+C:\Projects\ISE5789_4990_0199\ISE5789_4990_0199\unittests\renderer\MultiLightTests.java
 C:\Projects\ISE5789_4990_0199\ISE5789_4990_0199\unittests\renderer\RenderStage6Tests.java
 C:\Projects\ISE5789_4990_0199\ISE5789_4990_0199\unittests\renderer\RenderTests.java
