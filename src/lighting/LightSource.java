@@ -42,4 +42,20 @@ public interface LightSource {
      * @return the light intensity at the point
      */
     Color getIntensity(Point point);
+
+    /**
+     * Returns the distance from this light source to the given point.
+     * <p>
+     * Shadow rays use this to avoid counting blockers that are farther away than
+     * the light itself.
+     * </p>
+     * <p>
+     * For a directional light, which has no fixed position, this returns
+     * {@link Double#POSITIVE_INFINITY}.
+     * </p>
+     *
+     * @param point the point to measure from
+     * @return the distance to the light, or infinity for directional lights
+     */
+    double getDistance(Point point);
 }

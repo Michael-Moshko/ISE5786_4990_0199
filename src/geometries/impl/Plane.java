@@ -72,7 +72,7 @@ public final class Plane extends Geometry {
     }
 
     @Override
-    protected List<Intersection> calcIntersectionsHelper(Ray ray) {
+    protected List<Intersection> calcIntersectionsHelper(Ray ray, double maxDistance) {
         Vector v = ray.direction();
         double nv = _normal.dotProduct(v);
         // The ray is parallel to the plane (or lies inside it) — no intersection
@@ -89,7 +89,9 @@ public final class Plane extends Geometry {
         }
 
         double t = alignZero(_normal.dotProduct(qMinusP0) / nv);
-        return t <= 0 ? null : List.of(new Intersection(this, ray.getPoint(t)));
+        // Discard hits behind the ray origin or beyond maxDistance
+        if (t <= 0 || alignZero(t - maxDistance) > 0) return null;
+        return List.of(new Intersection(this, ray.getPoint(t)));
     }
 
     @Override

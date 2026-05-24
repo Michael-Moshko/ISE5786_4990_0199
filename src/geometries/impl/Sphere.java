@@ -5,7 +5,6 @@ import static primitives.Util.isZero;
 
 import java.util.List;
 
-import geometries.api.Geometry;
 import geometries.api.Intersectable.Intersection;
 import primitives.Point;
 import primitives.Ray;
@@ -38,7 +37,7 @@ public final class Sphere extends RadialGeometry {
     }
 
     @Override
-    protected List<Intersection> calcIntersectionsHelper(Ray ray) {
+    protected List<Intersection> calcIntersectionsHelper(Ray ray, double maxDistance) {
         Point p0 = ray.origin();
         Vector v = ray.direction();
 
@@ -48,7 +47,9 @@ public final class Sphere extends RadialGeometry {
             u = _center.subtract(p0);
         } catch (IllegalArgumentException e) {
             // Ray starts exactly at the center — one hit at the far surface
-            return List.of(new Intersection(this, ray.getPoint(_radius)));
+            double t = _radius;
+            if (alignZero(t - maxDistance) > 0) return null;
+            return List.of(new Intersection(this, ray.getPoint(t)));
         }
 
         // How far along the ray is the closest point to the center
@@ -65,12 +66,25 @@ public final class Sphere extends RadialGeometry {
 
         // Both hits are behind the ray start — nothing to return
         if (t2 <= 0) return null;
-        // First hit is behind the ray start — return only the second hit
-        if (t1 <= 0) return List.of(new Intersection(this, ray.getPoint(t2)));
+
+        boolean t1Valid = t1 > 0 && alignZero(t1 - maxDistance) <= 0;
+        boolean t2Valid = alignZero(t2 - maxDistance) <= 0;
+
+        // First hit is behind the ray start — check only second hit
+        if (t1 <= 0)
+            return t2Valid ? List.of(new Intersection(this, ray.getPoint(t2))) : null;
         // Ray just touches the surface at one point (tangent)
-        if (isZero(t1 - t2)) return List.of(new Intersection(this, ray.getPoint(t1)));
-        return List.of(new Intersection(this, ray.getPoint(t1)),
-                       new Intersection(this, ray.getPoint(t2)));
+        if (isZero(t1 - t2))
+            return t1Valid ? List.of(new Intersection(this, ray.getPoint(t1))) : null;
+        // Two distinct hits — include those within maxDistance
+        if (t1Valid && t2Valid)
+            return List.of(new Intersection(this, ray.getPoint(t1)),
+                           new Intersection(this, ray.getPoint(t2)));
+        if (t1Valid)
+            return List.of(new Intersection(this, ray.getPoint(t1)));
+        if (t2Valid)
+            return List.of(new Intersection(this, ray.getPoint(t2)));
+        return null;
     }
 
     @Override

@@ -18,7 +18,8 @@ import scene.Scene;
  * <ul>
  *   <li>The object's own emission colour.</li>
  *   <li>Ambient light scaled by the material's ambient factor.</li>
- *   <li>Diffuse and specular contributions from each light source.</li>
+ *   <li>Diffuse and specular contributions from each light source,
+ *       provided the light can actually reach the point (shadow check).</li>
  * </ul>
  * If the ray hits nothing, the scene background colour is returned.
  * </p>
@@ -73,7 +74,8 @@ class SimpleRayTracer extends RayTracerBase {
      * Starts with the object's own emission colour, then adds the diffuse
      * and specular contributions from every light source in the scene.
      * A light source is skipped when it is on the opposite side of the
-     * surface from the camera.
+     * surface from the camera, or when its path to the point is blocked
+     * by another object (shadow).
      * </p>
      *
      * @param intersection the intersection (with {@code normal} and {@code v} already set)
@@ -82,7 +84,8 @@ class SimpleRayTracer extends RayTracerBase {
     private Color calcLocalEffects(Intersection intersection) {
         Color color = intersection.geometry.getEmission();
         for (LightSource lightSource : _scene.lights) {
-            if (preprocessLightSource(intersection, lightSource)) {
+            if (preprocessLightSource(intersection, lightSource)
+                    && unshaded(intersection)) {
                 color = color.add(
                     lightSource.getIntensity(intersection.point)
                         .scale(calcDiffuse(intersection)
@@ -91,6 +94,35 @@ class SimpleRayTracer extends RayTracerBase {
             }
         }
         return color;
+    }
+
+    /**
+     * Checks whether the light source can reach the intersection point.
+     * <p>
+     * Shoots a shadow ray from the intersection point toward the light source.
+     * If another object blocks the path between the point and the light, the
+     * point is in shadow and this method returns {@code false}.
+     * Only objects that are closer to the point than the light itself count
+     * as blockers — objects on the far side of the light are ignored.
+     * </p>
+     * <p>
+     * The shadow ray start is shifted slightly along the surface normal so
+     * the ray does not immediately re-hit the surface it came from.
+     * </p>
+     *
+     * @param intersection the intersection (with {@code l}, {@code light}, and
+     *                     {@code normal} already set)
+     * @return {@code true} if the light reaches the point (no shadow);
+     *         {@code false} if the point is in shadow
+     */
+    private boolean unshaded(Intersection intersection) {
+        // The shadow ray goes from the hit point toward the light (opposite of l)
+        Vector pointToLight = intersection.l.scale(-1);
+        // Use the shifted constructor so the ray doesn't re-intersect this surface
+        Ray shadowRay = new Ray(intersection.point, pointToLight, intersection.normal);
+        // Only count blockers that are closer than the light itself
+        double lightDistance = intersection.light.getDistance(intersection.point);
+        return _scene.geometries.calcIntersections(shadowRay, lightDistance) == null;
     }
 
     /**

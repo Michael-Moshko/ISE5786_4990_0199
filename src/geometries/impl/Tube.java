@@ -40,7 +40,7 @@ public class Tube extends RadialGeometry {
     }
 
     @Override
-    protected List<Intersection> calcIntersectionsHelper(Ray ray) {
+    protected List<Intersection> calcIntersectionsHelper(Ray ray, double maxDistance) {
         // Tube intersection is a bonus; full implementation deferred.
         return null;
     }

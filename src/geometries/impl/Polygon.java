@@ -92,13 +92,13 @@ public class Polygon extends Geometry {
     }
 
     @Override
-    protected List<Intersection> calcIntersectionsHelper(Ray ray) {
+    protected List<Intersection> calcIntersectionsHelper(Ray ray, double maxDistance) {
         // Intersect with the supporting plane first.
-        // Use findIntersections (the backward-compatible method) to get the point only.
-        List<Point> planeHit = _plane.findIntersections(ray);
-        if (planeHit == null) return null;
+        // Use calcIntersections with maxDistance to respect the distance filter.
+        var planeHits = _plane.calcIntersections(ray, maxDistance);
+        if (planeHits == null) return null;
 
-        Point p = planeHit.get(0);
+        Point p = planeHits.get(0).point;
         Vector n = _plane.getNormal(p);
 
         // Use the sign-consistency test across all edges:

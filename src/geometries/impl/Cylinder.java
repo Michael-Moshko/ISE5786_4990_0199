@@ -71,14 +71,14 @@ public final class Cylinder extends Tube {
     }
 
     @Override
-    protected List<Intersection> calcIntersectionsHelper(Ray ray) {
+    protected List<Intersection> calcIntersectionsHelper(Ray ray, double maxDistance) {
         Vector dir = _axis.direction();
         Point  p0  = _axis.origin();
 
         List<Intersection> result = null;
 
-        // --- 1. Lateral surface (delegate to the tube's public method) ---
-        List<Intersection> tubeHits = super.calcIntersections(ray);
+        // --- 1. Lateral surface (delegate to the tube's public method with maxDistance) ---
+        List<Intersection> tubeHits = super.calcIntersections(ray, maxDistance);
         if (tubeHits != null) {
             for (Intersection hit : tubeHits) {
                 // Keep only hits whose position along the axis is between 0 and height
@@ -91,11 +91,11 @@ public final class Cylinder extends Tube {
         }
 
         // --- 2. Bottom cap (reference point = p0, normal = -dir) ---
-        result = checkCap(ray, p0, dir.scale(-1), result);
+        result = checkCap(ray, p0, dir.scale(-1), result, maxDistance);
 
         // --- 3. Top cap (reference point = p0 + height*dir, normal = +dir) ---
         Point topCenter = p0.add(dir.scale(_height));
-        result = checkCap(ray, topCenter, dir, result);
+        result = checkCap(ray, topCenter, dir, result, maxDistance);
 
         return result;
     }
@@ -105,16 +105,19 @@ public final class Cylinder extends Tube {
      * <p>
      * A cap intersection is accepted only if it falls strictly inside the
      * cap disc (distance from centre &lt; radius). Points exactly on the rim
-     * are excluded per project rules.
+     * are excluded per project rules. Hits beyond {@code maxDistance} are
+     * also excluded.
      * </p>
      *
-     * @param ray    the ray to intersect
-     * @param center the centre of the cap
-     * @param normal the outward normal of the cap (unit vector)
-     * @param result the accumulated result list (may be {@code null})
+     * @param ray         the ray to intersect
+     * @param center      the centre of the cap
+     * @param normal      the outward normal of the cap (unit vector)
+     * @param result      the accumulated result list (may be {@code null})
+     * @param maxDistance only accept hits within this distance from the ray origin
      * @return the updated result list (or {@code null} if still no hits)
      */
-    private List<Intersection> checkCap(Ray ray, Point center, Vector normal, List<Intersection> result) {
+    private List<Intersection> checkCap(Ray ray, Point center, Vector normal,
+                                        List<Intersection> result, double maxDistance) {
         double nv = normal.dotProduct(ray.direction());
         if (isZero(nv)) return result; // ray parallel to cap plane
 
@@ -126,7 +129,7 @@ public final class Cylinder extends Tube {
         }
 
         double t = alignZero(normal.dotProduct(diff) / nv);
-        if (t <= 0) return result; // behind or on the ray origin
+        if (t <= 0 || alignZero(t - maxDistance) > 0) return result; // behind or beyond maxDistance
 
         Point hit = ray.getPoint(t);
         // Distance from cap centre must be strictly less than radius (rim excluded)

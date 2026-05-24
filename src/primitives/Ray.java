@@ -1,5 +1,8 @@
 package primitives;
 
+import static primitives.Util.alignZero;
+import static primitives.Util.isZero;
+
 import java.util.List;
 import java.util.Objects;
 
@@ -16,6 +19,13 @@ import geometries.api.Intersectable.Intersection;
  * @author Michael
  */
 public final class Ray {
+
+    /**
+     * A small distance used to shift the start of shadow, reflection, and
+     * transparency rays away from the surface they originate from.
+     * This prevents a ray from immediately hitting the same surface it just left.
+     */
+    public static final double DELTA = 0.1;
 
     /** The starting point of the ray. */
     private final Point _origin;
@@ -34,6 +44,37 @@ public final class Ray {
     public Ray(Point origin, Vector direction) {
         _origin = origin;
         _direction = direction.normalize();
+    }
+
+    /**
+     * Constructs a ray with the start point shifted slightly along the normal.
+     * <p>
+     * This constructor is used to build shadow, reflection, and transparency
+     * rays. It moves the start point a tiny distance along the surface normal
+     * so the ray does not immediately hit the surface it came from.
+     * </p>
+     * <ul>
+     *   <li>If the direction and normal point the same way (dot product &gt; 0),
+     *       the origin is shifted in the normal direction.</li>
+     *   <li>If they point opposite ways (dot product &lt; 0),
+     *       the origin is shifted against the normal.</li>
+     *   <li>If the dot product is zero, the origin is not shifted at all.</li>
+     * </ul>
+     *
+     * @param origin    the original start point (before shifting)
+     * @param direction the direction of the ray
+     * @param normal    the surface normal used to determine the shift direction
+     */
+    public Ray(Point origin, Vector direction, Vector normal) {
+        _direction = direction.normalize();
+        double dn = alignZero(_direction.dotProduct(normal));
+        if (isZero(dn)) {
+            // Direction is parallel to the surface — no shift needed
+            _origin = origin;
+        } else {
+            // Shift toward the side that the ray is going into
+            _origin = origin.add(normal.scale(dn > 0 ? DELTA : -DELTA));
+        }
     }
 
     /**

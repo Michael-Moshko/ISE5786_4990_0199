@@ -180,4 +180,65 @@ class SphereTests {
         assertEquals(1, result.size(),
             "BVA13: Ray going sideways from inside the sphere must return 1 intersection point");
     }
+
+    /**
+     * Test method for {@link Sphere#calcIntersections(primitives.Ray, double)}.
+     * <p>
+     * Uses a ray that crosses a unit sphere centered at (1,0,0) from outside:
+     * the two hit points are at t=0 (on surface, discarded) and t=2.
+     * Actually for the ray from (-1,0,0) in +X: t1=0 (surface), t2=2.
+     * We use SPHERE (center (1,0,0), radius 1) and a ray from (-1,0,0) toward +X:
+     * t1=1 (front surface at (0,0,0)), t2=3 (back surface at (2,0,0)).
+     * Wait — let's use a clearer setup: sphere at origin, radius 1,
+     * ray from (-2,0,0) in +X direction → t1=1 (hit at (-1,0,0)), t2=3 (hit at (1,0,0)).
+     * </p>
+     * <p>
+     * Tests follow the diagram in §71.5 of AGENTS.md: six cases where the maximum
+     * distance Q is placed before, between, and after the two sphere hit points.
+     * </p>
+     */
+    @Test
+    void testCalcIntersectionsMaxDistance() {
+        // Sphere at origin, radius 1. Ray from (-2,0,0) in +X direction.
+        // Hit points: t1 = 1 (point (-1,0,0)), t2 = 3 (point (1,0,0)).
+        Sphere s = new Sphere(new Point(0, 0, 0), 1);
+        Ray ray = new Ray(new Point(-2, 0, 0), new Vector(1, 0, 0));
+
+        // ============ Equivalence Partitions Tests ==============
+
+        // TC01: maxDistance is before the first hit (Q < t1) — no intersections
+        assertNull(s.calcIntersections(ray, 0.5),
+            "TC01: maxDistance before first hit must return null");
+
+        // TC02: maxDistance is between the two hits (t1 < Q < t2) — only first hit
+        var result = s.calcIntersections(ray, 2);
+        assertNotNull(result, "TC02: maxDistance between t1 and t2 must return non-null");
+        assertEquals(1, result.size(),
+            "TC02: maxDistance between t1 and t2 must return only the first hit");
+
+        // TC03: maxDistance is after both hits (Q > t2) — both hits returned
+        result = s.calcIntersections(ray, 4);
+        assertNotNull(result, "TC03: maxDistance beyond both hits must return non-null");
+        assertEquals(2, result.size(),
+            "TC03: maxDistance beyond both hits must return both hits");
+
+        // =============== Boundary Values Tests ==================
+
+        // TC04: maxDistance equals t1 exactly — first hit is included (boundary, inclusive)
+        result = s.calcIntersections(ray, 1);
+        assertNotNull(result, "TC04: maxDistance == t1 must return the first hit (inclusive boundary)");
+        assertEquals(1, result.size(),
+            "TC04: maxDistance == t1 must return exactly 1 hit");
+
+        // TC05: maxDistance equals t2 exactly — both hits are included (boundary, inclusive)
+        result = s.calcIntersections(ray, 3);
+        assertNotNull(result, "TC05: maxDistance == t2 must return both hits (inclusive boundary)");
+        assertEquals(2, result.size(),
+            "TC05: maxDistance == t2 must return exactly 2 hits");
+
+        // TC06: ray starts inside sphere — t1 < 0, only t2 = 1 is valid
+        // Ray from (0,0,0) in +X: t2 = 1, t1 = -1 (behind). With maxDistance 0.5 — no hit.
+        assertNull(s.calcIntersections(new Ray(new Point(0, 0, 0), new Vector(1, 0, 0)), 0.5),
+            "TC06: ray inside sphere with maxDistance before the exit hit must return null");
+    }
 }

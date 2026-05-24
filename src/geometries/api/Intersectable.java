@@ -12,7 +12,7 @@ import primitives.Vector;
  * Base class for all shapes that a ray can hit.
  * <p>
  * Every shape that is added to the scene must extend this class and
- * implement {@link #calcIntersectionsHelper(Ray)}, which returns the
+ * implement {@link #calcIntersectionsHelper(Ray, double)}, which returns the
  * intersections where the ray hits the shape together with the shape itself.
  * </p>
  * <p>
@@ -99,34 +99,56 @@ public abstract class Intersectable {
     }
 
     /**
-     * Returns all intersections between the given ray and this shape.
+     * Returns all intersections between the given ray and this shape, up to
+     * the given maximum distance from the ray's origin.
      * <p>
      * Each result includes both the hit point and the shape that was hit.
-     * Only intersections in front of the ray's starting point are returned.
+     * Only intersections in front of the ray's starting point and no farther
+     * than {@code maxDistance} are returned.
      * </p>
      * <p>
-     * This is the only method that subclasses must override. The public
-     * methods {@link #calcIntersections(Ray)} and {@link #findIntersections(Ray)}
-     * both call this method.
+     * This is the only method that subclasses must override.
      * </p>
      *
-     * @param ray the ray to check for hits
+     * @param ray         the ray to check for hits
+     * @param maxDistance only return hits whose distance along the ray is at
+     *                    most this value; use {@link Double#POSITIVE_INFINITY}
+     *                    for no limit
      * @return a list of intersections, or {@code null} if the ray misses
      */
-    protected abstract List<Intersection> calcIntersectionsHelper(Ray ray);
+    protected abstract List<Intersection> calcIntersectionsHelper(Ray ray, double maxDistance);
+
+    /**
+     * Returns all intersections between the given ray and this shape, up to
+     * the given maximum distance from the ray's origin.
+     * <p>
+     * Each result pairs the hit point with the shape that was hit.
+     * Only intersections in front of the ray's starting point and within
+     * {@code maxDistance} are returned.
+     * </p>
+     *
+     * @param ray         the ray to check for hits
+     * @param maxDistance only return hits this close to the ray origin or closer
+     * @return a list of intersections, or {@code null} if the ray misses
+     */
+    public final List<Intersection> calcIntersections(Ray ray, double maxDistance) {
+        return calcIntersectionsHelper(ray, maxDistance);
+    }
 
     /**
      * Returns all intersections between the given ray and this shape.
      * <p>
      * Each result pairs the hit point with the shape that was hit.
      * Only intersections in front of the ray's starting point are returned.
+     * This is the same as calling {@link #calcIntersections(Ray, double)}
+     * with {@link Double#POSITIVE_INFINITY} as the max distance.
      * </p>
      *
      * @param ray the ray to check for hits
      * @return a list of intersections, or {@code null} if the ray misses
      */
     public final List<Intersection> calcIntersections(Ray ray) {
-        return calcIntersectionsHelper(ray);
+        return calcIntersections(ray, Double.POSITIVE_INFINITY);
     }
 
     /**

@@ -113,4 +113,19 @@ public class PointLight extends Light implements LightSource {
         double attenuation = _kC + _kL * dist + _kQ * distSquared;
         return getIntensity().scale(1.0 / attenuation);
     }
+
+    /**
+     * Returns the distance from this light to the given point.
+     * <p>
+     * Shadow rays use this to check only blockers that are between the
+     * intersection point and the light — not objects on the far side of the light.
+     * </p>
+     *
+     * @param point the point to measure from
+     * @return the distance from this light's position to the point
+     */
+    @Override
+    public double getDistance(Point point) {
+        return _position.distance(point);
+    }
 }

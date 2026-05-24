@@ -130,4 +130,66 @@ public class Material {
         this.nShininess = shininess;
         return this;
     }
+
+    /**
+     * How much light passes through this material (transparency).
+     * <p>
+     * A value of {@code (0,0,0)} (the default) means fully opaque.
+     * A value of {@code (1,1,1)} means fully transparent.
+     * </p>
+     */
+    public Double3 kT = Double3.ZERO;
+
+    /**
+     * How much light bounces off this material as a mirror reflection.
+     * <p>
+     * A value of {@code (0,0,0)} (the default) means no reflection.
+     * A value of {@code (1,1,1)} means a perfect mirror.
+     * </p>
+     */
+    public Double3 kR = Double3.ZERO;
+
+    /**
+     * Sets the transparency factor using separate RGB components.
+     *
+     * @param kT the new transparency factor as a {@link Double3}
+     * @return this material, to allow chained calls
+     */
+    public Material setKT(Double3 kT) {
+        this.kT = kT;
+        return this;
+    }
+
+    /**
+     * Sets the transparency factor to the same value for all channels.
+     *
+     * @param kT the new transparency factor applied equally to R, G, and B
+     * @return this material, to allow chained calls
+     */
+    public Material setKT(double kT) {
+        this.kT = new Double3(kT);
+        return this;
+    }
+
+    /**
+     * Sets the reflection factor using separate RGB components.
+     *
+     * @param kR the new reflection factor as a {@link Double3}
+     * @return this material, to allow chained calls
+     */
+    public Material setKR(Double3 kR) {
+        this.kR = kR;
+        return this;
+    }
+
+    /**
+     * Sets the reflection factor to the same value for all channels.
+     *
+     * @param kR the new reflection factor applied equally to R, G, and B
+     * @return this material, to allow chained calls
+     */
+    public Material setKR(double kR) {
+        this.kR = new Double3(kR);
+        return this;
+    }
 }

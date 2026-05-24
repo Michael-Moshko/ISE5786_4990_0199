@@ -58,4 +58,19 @@ public final class DirectionalLight extends Light implements LightSource {
     public Color getIntensity(Point point) {
         return getIntensity();
     }
+
+    /**
+     * Returns infinity because a directional light has no fixed position.
+     * <p>
+     * There is no point in space where a directional light is located, so
+     * its distance from any point is considered infinite.
+     * </p>
+     *
+     * @param point the point to measure from (not used)
+     * @return {@link Double#POSITIVE_INFINITY}
+     */
+    @Override
+    public double getDistance(Point point) {
+        return Double.POSITIVE_INFINITY;
+    }
 }

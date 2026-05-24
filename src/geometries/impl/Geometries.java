@@ -50,11 +50,12 @@ public class Geometries extends Intersectable {
     }
 
     @Override
-    protected List<Intersection> calcIntersectionsHelper(Ray ray) {
+    protected List<Intersection> calcIntersectionsHelper(Ray ray, double maxDistance) {
         List<Intersection> result = null;
         for (Intersectable geo : _geometries) {
-            // Always call the public calcIntersections, not the protected helper
-            List<Intersection> hits = geo.calcIntersections(ray);
+            // Always call the public calcIntersections, not the protected helper,
+            // and pass maxDistance so each child filters its own results.
+            List<Intersection> hits = geo.calcIntersections(ray, maxDistance);
             if (hits != null) {
                 if (result == null) result = new ArrayList<>(hits);
                 else result.addAll(hits);

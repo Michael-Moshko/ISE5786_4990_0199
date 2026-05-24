@@ -34,13 +34,12 @@ public final class Triangle extends Polygon {
     }
 
     @Override
-    protected List<Intersection> calcIntersectionsHelper(Ray ray) {
-        // Find the intersection with the supporting plane first.
-        // Use findIntersections (backward-compatible) to get the point only.
-        List<Point> planeHit = _plane.findIntersections(ray);
-        if (planeHit == null) return null;
+    protected List<Intersection> calcIntersectionsHelper(Ray ray, double maxDistance) {
+        // Find the intersection with the supporting plane first, respecting maxDistance.
+        var planeHits = _plane.calcIntersections(ray, maxDistance);
+        if (planeHits == null) return null;
 
-        Point p = planeHit.get(0);
+        Point p = planeHits.get(0).point;
         Vector n = _plane.getNormal(p);
 
         Point p1 = _vertices.get(0);
