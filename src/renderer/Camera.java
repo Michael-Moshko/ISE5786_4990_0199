@@ -281,6 +281,16 @@ public class Camera implements Cloneable {
         private Point _targetHelper = null;
 
         /**
+         * The clockwise rotation angle (in degrees) applied around the forward ({@code vTo})
+         * axis. A value of {@code 0} (the default) means no rotation.
+         * <p>
+         * Think of this as the artistic "camera roll" — the camera keeps its position
+         * and the direction it points, but rotates around that axis.
+         * </p>
+         */
+        private double _rotationAngle = 0;
+
+        /**
          * Sets the camera position.
          *
          * @param location the position of the camera in 3D space
@@ -341,6 +351,22 @@ public class Camera implements Cloneable {
             _targetHelper = target;
             _vToHelper = null;
             _vUpHint = new Vector(0, 1, 0);
+            return this;
+        }
+
+        /**
+         * Rotates the camera around its forward ({@code vTo}) axis by the given angle.
+         * <p>
+         * A positive angle rotates clockwise when looking in the direction the camera
+         * is pointing. The angle is specified in degrees and converted to radians
+         * internally using {@link Math#toRadians(double)}.
+         * </p>
+         *
+         * @param angleDegrees the clockwise rotation angle in degrees
+         * @return this Builder (for chaining)
+         */
+        public Builder setRotation(double angleDegrees) {
+            _rotationAngle = angleDegrees;
             return this;
         }
 
@@ -464,6 +490,18 @@ public class Camera implements Cloneable {
             // Compute right and true-up from the forward vector and the up hint
             _camera._vRight = _camera._vTo.crossProduct(_vUpHint).normalize();
             _camera._vUp = _camera._vRight.crossProduct(_camera._vTo).normalize();
+
+            // Apply optional clockwise roll rotation around vTo
+            if (!isZero(_rotationAngle)) {
+                double rad = Math.toRadians(_rotationAngle);
+                double cos = Math.cos(rad);
+                double sin = Math.sin(rad);
+                // Rotate vUp and vRight around vTo by the given angle
+                Vector newVUp    = _camera._vUp.scale(cos).add(_camera._vRight.scale(-sin));
+                Vector newVRight = _camera._vRight.scale(cos).add(_camera._vUp.scale(sin));
+                _camera._vUp    = newVUp.normalize();
+                _camera._vRight = newVRight.normalize();
+            }
         }
 
         /**

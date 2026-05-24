@@ -106,4 +106,30 @@ public record Double3(double _d1, double _d2, double _d3) {
     *               the corresponding component in {@code other}
     */
    public boolean isLowerThan(Double3 other) { return _d1 < other._d1 && _d2 < other._d2 && _d3 < other._d3; }
+
+   /**
+    * Checks whether at least one component is greater than a given value.
+    * <p>
+    * This is the logical complement of {@link #isLowerThan(double)} by De Morgan's law:
+    * NOT(d1 &lt; k AND d2 &lt; k AND d3 &lt; k) = (d1 &gt;= k OR d2 &gt;= k OR d3 &gt;= k).
+    * We use strict {@code >} here, which correctly identifies whether the triple
+    * is still "above" the threshold in any channel.
+    * </p>
+    * @param  k the value to compare against
+    * @return   {@code true} if at least one component is greater than {@code k}
+    */
+   public boolean isGreaterThan(double k) { return _d1 > k || _d2 > k || _d3 > k; }
+
+   /**
+    * Checks whether at least one component of this triad is greater than the
+    * corresponding component of another triad.
+    * <p>
+    * This is the logical complement of {@link #isLowerThan(Double3)} by De Morgan's law:
+    * NOT(d1 &lt; o.d1 AND d2 &lt; o.d2 AND d3 &lt; o.d3) = (d1 &gt;= o.d1 OR d2 &gt;= o.d2 OR d3 &gt;= o.d3).
+    * </p>
+    * @param  other the triad to compare with
+    * @return       {@code true} if at least one component of this triad is greater than
+    *               the corresponding component in {@code other}
+    */
+   public boolean isGreaterThan(Double3 other) { return _d1 > other._d1 || _d2 > other._d2 || _d3 > other._d3; }
 }

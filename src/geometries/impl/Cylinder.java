@@ -77,8 +77,8 @@ public final class Cylinder extends Tube {
 
         List<Intersection> result = null;
 
-        // --- 1. Lateral surface (delegate to the tube's public method with maxDistance) ---
-        List<Intersection> tubeHits = super.calcIntersections(ray, maxDistance);
+        // --- 1. Lateral surface (delegate to the tube's intersection helper directly) ---
+        List<Intersection> tubeHits = super.calcIntersectionsHelper(ray, maxDistance);
         if (tubeHits != null) {
             for (Intersection hit : tubeHits) {
                 // Keep only hits whose position along the axis is between 0 and height
