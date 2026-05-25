@@ -27,6 +27,13 @@ import scene.Scene;
 class SimpleRayTracer extends RayTracerBase {
 
     /**
+     * Minimum attenuation coefficient below which a colour contribution is
+     * considered negligible and is skipped (cuts off infinite recursion and
+     * very dark transparency chains).
+     */
+    private static final Double3 MIN_CALC_COLOR_K = new Double3(0.001);
+
+    /**
      * Creates a simple ray tracer for the given scene.
      *
      * @param scene the scene to trace rays in
@@ -84,26 +91,31 @@ class SimpleRayTracer extends RayTracerBase {
     private Color calcLocalEffects(Intersection intersection) {
         Color color = intersection.geometry.getEmission();
         for (LightSource lightSource : _scene.lights) {
-            if (preprocessLightSource(intersection, lightSource)
-                    && unshaded(intersection)) {
-                color = color.add(
-                    lightSource.getIntensity(intersection.point)
-                        .scale(calcDiffuse(intersection)
-                               .add(calcSpecular(intersection)))
-                );
+            if (preprocessLightSource(intersection, lightSource)) {
+                Double3 ktr = transparency(intersection);
+                if (ktr.isGreaterThan(MIN_CALC_COLOR_K)) {
+                    color = color.add(
+                        lightSource.getIntensity(intersection.point)
+                            .scale(ktr)
+                            .scale(calcDiffuse(intersection)
+                                   .add(calcSpecular(intersection)))
+                    );
+                }
             }
         }
         return color;
     }
 
     /**
-     * Checks whether the light source can reach the intersection point.
+     * Computes the cumulative light-attenuation factor caused by transparent
+     * objects that lie between the intersection point and the light source.
      * <p>
      * Shoots a shadow ray from the intersection point toward the light source.
-     * If another object blocks the path between the point and the light, the
-     * point is in shadow and this method returns {@code false}.
-     * Only objects that are closer to the point than the light itself count
-     * as blockers — objects on the far side of the light are ignored.
+     * For each blocker that is closer to the point than the light, the
+     * attenuation is multiplied by that blocker's transparency coefficient
+     * {@code kT}. Fully opaque blockers ({@code kT = 0}) return
+     * {@link Double3#ZERO} immediately, producing complete shadow. If no
+     * blocker is found, {@link Double3#ONE} is returned (fully lit).
      * </p>
      * <p>
      * The shadow ray start is shifted slightly along the surface normal so
@@ -112,17 +124,28 @@ class SimpleRayTracer extends RayTracerBase {
      *
      * @param intersection the intersection (with {@code l}, {@code light}, and
      *                     {@code normal} already set)
-     * @return {@code true} if the light reaches the point (no shadow);
-     *         {@code false} if the point is in shadow
+     * @return the RGB attenuation factor in [0,1]³;
+     *         {@link Double3#ONE} means fully lit, {@link Double3#ZERO} means fully in shadow
      */
-    private boolean unshaded(Intersection intersection) {
-        // The shadow ray goes from the hit point toward the light (opposite of l)
+    private Double3 transparency(Intersection intersection) {
+        // Shadow ray goes from the hit point toward the light (opposite of l)
         Vector pointToLight = intersection.l.scale(-1);
-        // Use the shifted constructor so the ray doesn't re-intersect this surface
+        // Shift start along the normal so the ray doesn't re-hit this surface
         Ray shadowRay = new Ray(intersection.point, pointToLight, intersection.normal);
-        // Only count blockers that are closer than the light itself
+        // Only consider blockers closer than the light itself
         double lightDistance = intersection.light.getDistance(intersection.point);
-        return _scene.geometries.calcIntersections(shadowRay, lightDistance) == null;
+
+        var blockers = _scene.geometries.calcIntersections(shadowRay, lightDistance);
+        if (blockers == null)
+            return Double3.ONE; // nothing blocks the light → fully lit
+
+        Double3 ktr = Double3.ONE;
+        for (var blocker : blockers) {
+            ktr = ktr.product(blocker.material.kT);
+            if (!ktr.isGreaterThan(MIN_CALC_COLOR_K))
+                return Double3.ZERO; // attenuation is negligible → full shadow
+        }
+        return ktr;
     }
 
     /**
