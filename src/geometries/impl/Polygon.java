@@ -98,7 +98,7 @@ public class Polygon extends Geometry {
         var planeHits = _plane.calcIntersections(ray, maxDistance);
         if (planeHits == null) return null;
 
-        Point p = planeHits.get(0).point;
+        Point p = planeHits.getFirst().point;
         Vector n = _plane.getNormal(p);
 
         // Use the sign-consistency test across all edges:

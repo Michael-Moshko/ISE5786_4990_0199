@@ -39,7 +39,7 @@ public final class Triangle extends Polygon {
         var planeHits = _plane.calcIntersections(ray, maxDistance);
         if (planeHits == null) return null;
 
-        Point p = planeHits.get(0).point;
+        Point p = planeHits.getFirst().point;
         Vector n = _plane.getNormal(p);
 
         Point p1 = _vertices.get(0);
