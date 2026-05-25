@@ -3,6 +3,7 @@ package scene;
 import geometries.impl.Sphere;
 import geometries.impl.Triangle;
 import primitives.Color;
+import primitives.Double3;
 import primitives.Point;
 
 /**
@@ -64,6 +65,46 @@ public abstract class SceneParser {
     protected Point parsePoint(String text) {
         String[] parts = text.trim().split("\\s+");
         return new Point(
+                Double.parseDouble(parts[0]),
+                Double.parseDouble(parts[1]),
+                Double.parseDouble(parts[2])
+        );
+    }
+
+    /**
+     * Reads three numbers from a space-separated string and returns a {@link Vector}.
+     * <p>
+     * Example input: {@code "1.0 -2.5 3"} → Vector(1.0, -2.5, 3.0).
+     * </p>
+     *
+     * @param text the vector text in "x y z" format
+     * @return the matching vector
+     */
+    protected primitives.Vector parseVector(String text) {
+        String[] parts = text.trim().split("\\s+");
+        return new primitives.Vector(
+                Double.parseDouble(parts[0]),
+                Double.parseDouble(parts[1]),
+                Double.parseDouble(parts[2])
+        );
+    }
+
+    /**
+     * Reads one or three numbers from a string and returns a {@link Double3}.
+     * <p>
+     * Example input: {@code "0.5"} → Double3(0.5).
+     * Example input: {@code "0.5 0 0.1"} → Double3(0.5, 0.0, 0.1).
+     * </p>
+     *
+     * @param text the Double3 text
+     * @return the matching Double3
+     */
+    protected Double3 parseDouble3(String text) {
+        String[] parts = text.trim().split("\\s+");
+        if (parts.length == 1) {
+            return new Double3(Double.parseDouble(parts[0]));
+        }
+        return new Double3(
                 Double.parseDouble(parts[0]),
                 Double.parseDouble(parts[1]),
                 Double.parseDouble(parts[2])
