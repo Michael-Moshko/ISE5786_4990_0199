@@ -1,0 +1,46 @@
+{
+  "background-color": "0 0 0",
+  "ambient-light": {
+    "color": "38 38 38"
+  },
+  "lights": [
+    {
+      "type": "spot-light",
+      "intensity": "700 400 400",
+      "position": "60 50 0",
+      "direction": "0 0 -1",
+      "kL": 0.00004,
+      "kQ": 0.0000002
+    }
+  ],
+  "geometries": [
+    {
+      "type": "triangle",
+      "p0": "-150 -150 -115",
+      "p1": "150 -150 -135",
+      "p2": "75 75 -150",
+      "kD": "0.5",
+      "kS": "0.5",
+      "shininess": 60
+    },
+    {
+      "type": "triangle",
+      "p0": "-150 -150 -115",
+      "p1": "-70 70 -140",
+      "p2": "75 75 -150",
+      "kD": "0.5",
+      "kS": "0.5",
+      "shininess": 60
+    },
+    {
+      "type": "sphere",
+      "center": "60 50 -50",
+      "radius": "30",
+      "emission": "0 0 255",
+      "kD": "0.2",
+      "kS": "0.2",
+      "shininess": 30,
+      "kT": "0.6"
+    }
+  ]
+}

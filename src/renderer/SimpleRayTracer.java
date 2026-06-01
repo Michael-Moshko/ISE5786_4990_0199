@@ -26,6 +26,9 @@ import scene.Scene;
  */
 class SimpleRayTracer extends RayTracerBase {
 
+    /** Maximum depth of recursion for calculating reflections and refractions. */
+    private static final int MAX_CALC_COLOR_LEVEL = 10;
+
     /**
      * Minimum attenuation coefficient below which a colour contribution is
      * considered negligible and is skipped (cuts off infinite recursion and
@@ -48,7 +51,7 @@ class SimpleRayTracer extends RayTracerBase {
         if (intersections == null)
             return _scene.background;
         Intersection closest = ray.findClosestIntersection(intersections);
-        return calcColor(closest, ray.direction());
+        return calcColor(closest, ray, MAX_CALC_COLOR_LEVEL, Double3.ONE);
     }
 
     // -----------------------------------------------------------------------
@@ -64,15 +67,85 @@ class SimpleRayTracer extends RayTracerBase {
      * </p>
      *
      * @param intersection the intersection whose colour we want
-     * @param v            the direction of the ray that caused this intersection
+     * @param ray          the ray that caused this intersection
+     * @param level        the remaining recursion level
+     * @param k            the accumulated attenuation coefficient
      * @return the colour at the intersection
      */
-    private Color calcColor(Intersection intersection, Vector v) {
-        if (!preprocessIntersection(intersection, v))
+    private Color calcColor(Intersection intersection, Ray ray, int level, Double3 k) {
+        if (!preprocessIntersection(intersection, ray.direction()))
             return Color.BLACK;
-        return _scene.ambientLight.getIntensity()
+        Color color = _scene.ambientLight.getIntensity()
                      .scale(intersection.material.kA)
                      .add(calcLocalEffects(intersection));
+        return 1 == level ? color : color.add(calcGlobalEffects(intersection, ray, level, k));
+    }
+
+    /**
+     * Computes the global colour contributions at the intersection (reflections and refractions).
+     *
+     * @param intersection the intersection whose colour we want
+     * @param ray          the ray that caused this intersection
+     * @param level        the remaining recursion level
+     * @param k            the accumulated attenuation coefficient
+     * @return the global colour contributions
+     */
+    private Color calcGlobalEffects(Intersection intersection, Ray ray, int level, Double3 k) {
+        Color color = Color.BLACK;
+        Double3 kr = intersection.material.kR;
+        Double3 kkr = kr.product(k);
+        if (kkr.isGreaterThan(MIN_CALC_COLOR_K)) {
+            Ray reflectedRay = constructReflectedRay(intersection);
+            color = color.add(calcGlobalEffect(reflectedRay, level, kr, kkr));
+        }
+        Double3 kt = intersection.material.kT;
+        Double3 kkt = kt.product(k);
+        if (kkt.isGreaterThan(MIN_CALC_COLOR_K)) {
+            Ray refractedRay = constructRefractedRay(intersection);
+            color = color.add(calcGlobalEffect(refractedRay, level, kt, kkt));
+        }
+        return color;
+    }
+
+    /**
+     * Computes the colour of a reflected or refracted ray.
+     *
+     * @param ray   the reflected or refracted ray
+     * @param level the remaining recursion level
+     * @param kx    the attenuation coefficient of the material (kR or kT)
+     * @param kkx   the accumulated attenuation coefficient (kkR or kkT)
+     * @return the colour seen by the ray, scaled by kx
+     */
+    private Color calcGlobalEffect(Ray ray, int level, Double3 kx, Double3 kkx) {
+        var intersections = _scene.geometries.calcIntersections(ray);
+        if (intersections == null)
+            return _scene.background.scale(kx);
+        Intersection closest = ray.findClosestIntersection(intersections);
+        return calcColor(closest, ray, level - 1, kkx).scale(kx);
+    }
+
+    /**
+     * Constructs the reflected ray at the given intersection point.
+     *
+     * @param intersection the intersection
+     * @return the reflected ray
+     */
+    private Ray constructReflectedRay(Intersection intersection) {
+        Vector v = intersection.v;
+        Vector n = intersection.normal;
+        double vn = intersection.vNormal;
+        Vector r = v.subtract(n.scale(2 * vn));
+        return new Ray(intersection.point, r, n);
+    }
+
+    /**
+     * Constructs the refracted ray at the given intersection point.
+     *
+     * @param intersection the intersection
+     * @return the refracted ray
+     */
+    private Ray constructRefractedRay(Intersection intersection) {
+        return new Ray(intersection.point, intersection.v, intersection.normal);
     }
 
     /**

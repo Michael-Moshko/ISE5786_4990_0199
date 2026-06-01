@@ -8,6 +8,12 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 import lighting.AmbientLight;
+import lighting.DirectionalLight;
+import lighting.PointLight;
+import lighting.SpotLight;
+import primitives.Material;
+import primitives.Vector;
+import geometries.api.Geometry;
 
 /**
  * Reads a scene from a JSON file.
@@ -54,6 +60,10 @@ public class JsonSceneParser extends SceneParser {
                 scene.setAmbientLight(new AmbientLight(parseColor(color)));
             }
 
+            // Lights
+            if (root.has("lights"))
+                readLights(scene, root.getAsJsonArray("lights"));
+
             // Geometry shapes
             if (root.has("geometries"))
                 readGeometries(scene, root.getAsJsonArray("geometries"));
@@ -82,17 +92,100 @@ public class JsonSceneParser extends SceneParser {
         for (JsonElement entry : geometries) {
             JsonObject obj = entry.getAsJsonObject();
             String type = obj.get("type").getAsString();
-            switch (type) {
-                case "sphere" -> scene.geometries.add(
-                        parseSphere(
-                                obj.get("center").getAsString(),
-                                obj.get("radius").getAsString()));
-                case "triangle" -> scene.geometries.add(
-                        parseTriangle(
-                                obj.get("p0").getAsString(),
-                                obj.get("p1").getAsString(),
-                                obj.get("p2").getAsString()));
+            Geometry geom = switch (type) {
+                case "sphere" -> parseSphere(
+                        obj.get("center").getAsString(),
+                        obj.get("radius").getAsString());
+                case "triangle" -> parseTriangle(
+                        obj.get("p0").getAsString(),
+                        obj.get("p1").getAsString(),
+                        obj.get("p2").getAsString());
                 default -> throw new IllegalArgumentException("Unknown geometry type: " + type);
+            };
+            applyMaterialAndEmission(geom, obj);
+            scene.geometries.add(geom);
+        }
+    }
+
+    /**
+     * Applies material and emission properties from the JSON object to the geometry.
+     *
+     * @param geom the geometry to modify
+     * @param obj  the JSON object containing the attributes
+     */
+    private void applyMaterialAndEmission(Geometry geom, JsonObject obj) {
+        if (obj.has("emission")) {
+            geom.setEmission(parseColor(obj.get("emission").getAsString()));
+        }
+        Material mat = new Material();
+        boolean hasMat = false;
+        if (obj.has("kD")) {
+            mat.setKD(parseDouble3(obj.get("kD").getAsString()));
+            hasMat = true;
+        }
+        if (obj.has("kS")) {
+            mat.setKS(parseDouble3(obj.get("kS").getAsString()));
+            hasMat = true;
+        }
+        if (obj.has("shininess")) {
+            mat.setShininess(obj.get("shininess").getAsInt());
+            hasMat = true;
+        }
+        if (obj.has("kT")) {
+            mat.setKT(parseDouble3(obj.get("kT").getAsString()));
+            hasMat = true;
+        }
+        if (obj.has("kR")) {
+            mat.setKR(parseDouble3(obj.get("kR").getAsString()));
+            hasMat = true;
+        }
+        if (hasMat) {
+            geom.setMaterial(mat);
+        }
+    }
+
+    /**
+     * Reads every entry in the light array and adds the matching light to
+     * the scene. Each entry must have a {@code "type"} field.
+     *
+     * @param scene  the scene to add lights to
+     * @param lights the JSON array of light objects
+     * @throws IllegalArgumentException if an entry has an unknown type
+     */
+    protected void readLights(Scene scene, JsonArray lights) {
+        for (JsonElement entry : lights) {
+            JsonObject obj = entry.getAsJsonObject();
+            String type = obj.get("type").getAsString();
+            switch (type) {
+                case "directional-light" -> {
+                    scene.lights.add(new DirectionalLight(
+                            parseColor(obj.get("intensity").getAsString()),
+                            parseVector(obj.get("direction").getAsString())
+                    ));
+                }
+                case "point-light" -> {
+                    PointLight pl = new PointLight(
+                            parseColor(obj.get("intensity").getAsString()),
+                            parsePoint(obj.get("position").getAsString())
+                    );
+                    if (obj.has("kC")) pl.setKc(obj.get("kC").getAsDouble());
+                    if (obj.has("kL")) pl.setKl(obj.get("kL").getAsDouble());
+                    if (obj.has("kQ")) pl.setKq(obj.get("kQ").getAsDouble());
+                    scene.lights.add(pl);
+                }
+                case "spot-light" -> {
+                    SpotLight sl = new SpotLight(
+                            parseColor(obj.get("intensity").getAsString()),
+                            parsePoint(obj.get("position").getAsString()),
+                            parseVector(obj.get("direction").getAsString())
+                    );
+                    if (obj.has("kC")) sl.setKc(obj.get("kC").getAsDouble());
+                    if (obj.has("kL")) sl.setKl(obj.get("kL").getAsDouble());
+                    if (obj.has("kQ")) sl.setKq(obj.get("kQ").getAsDouble());
+                    if (obj.has("narrow-beam")) sl.setNarrowBeam(obj.get("narrow-beam").getAsInt());
+                    scene.lights.add(sl);
+                }
+                default -> throw new IllegalArgumentException("Unknown light type: " + type);
             }
         }
     }
