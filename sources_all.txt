@@ -51,4 +51,6 @@ C:\Projects\ISE5789_4990_0199\ISE5789_4990_0199\unittests\renderer\MultiLightTes
 C:\Projects\ISE5789_4990_0199\ISE5789_4990_0199\unittests\renderer\RenderStage6Tests.java
 C:\Projects\ISE5789_4990_0199\ISE5789_4990_0199\unittests\renderer\RenderTests.java
 C:\Projects\ISE5789_4990_0199\ISE5789_4990_0199\unittests\renderer\ShadowTests.java
+C:\Projects\ISE5789_4990_0199\ISE5789_4990_0199\unittests\renderer\BasketballCourtTests.java
+C:\Projects\ISE5789_4990_0199\ISE5789_4990_0199\unittests\renderer\Stage8CustomSceneTests.java
 C:\Projects\ISE5789_4990_0199\ISE5789_4990_0199\unittests\renderer\TransparencyReflectionTests.java
