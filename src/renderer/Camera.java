@@ -1,6 +1,9 @@
 package renderer;
 
+import java.util.LinkedList;
+import java.util.List;
 import java.util.MissingResourceException;
+import java.util.stream.IntStream;
 import primitives.Color;
 import primitives.Point;
 import primitives.Ray;
@@ -17,6 +20,15 @@ import static primitives.Util.isZero;
  * many pixels it has. Use {@link Camera#getBuilder()} to create a camera.
  * </p>
  * <p>
+ * Anti-aliasing is built in: call {@link Builder#setAntiAliasing(int)} on
+ * the builder to shoot more than one ray per pixel. Setting it to 1 (the
+ * default) keeps the original single-ray behavior with no extra cost.
+ * </p>
+ * <p>
+ * Multi-threaded rendering is supported via {@link Builder#setMultithreading(int)}.
+ * See that method for the meaning of each numeric value.
+ * </p>
+ * <p>
  * This class implements {@link Cloneable} so the Builder can safely copy the
  * camera object when {@code build()} is called.
  * </p>
@@ -27,87 +39,102 @@ public class Camera implements Cloneable {
     // Position and direction fields
     // -----------------------------------------------------------------------
 
-    /**
-     * The position of the camera in 3D space.
-     */
+    /** The position of the camera in 3D space. */
     private Point _p0;
 
-    /**
-     * The direction the camera is looking (unit vector).
-     */
+    /** The direction the camera is looking (unit vector). */
     private Vector _vTo;
 
-    /**
-     * The upward direction of the camera (unit vector, perpendicular to _vTo).
-     */
+    /** The upward direction of the camera (unit vector, perpendicular to _vTo). */
     private Vector _vUp;
 
-    /**
-     * The rightward direction (unit vector, computed from _vTo and _vUp).
-     */
+    /** The rightward direction (unit vector, computed from _vTo and _vUp). */
     private Vector _vRight;
 
     // -----------------------------------------------------------------------
     // View-plane settings
     // -----------------------------------------------------------------------
 
-    /**
-     * Distance from the camera to the view plane. Must be positive.
-     */
+    /** Distance from the camera to the view plane. Must be positive. */
     private double _distance;
 
-    /**
-     * Physical width of the view plane. Must be positive.
-     */
+    /** Physical width of the view plane. Must be positive. */
     private double _width;
 
-    /**
-     * Physical height of the view plane. Must be positive.
-     */
+    /** Physical height of the view plane. Must be positive. */
     private double _height;
 
-    /**
-     * Number of pixel columns (X resolution). Default is 1.
-     */
+    /** Number of pixel columns (X resolution). Default is 1. */
     private int _nX = 1;
 
-    /**
-     * Number of pixel rows (Y resolution). Default is 1.
-     */
+    /** Number of pixel rows (Y resolution). Default is 1. */
     private int _nY = 1;
 
     // -----------------------------------------------------------------------
     // Computed helper fields (filled in by build())
     // -----------------------------------------------------------------------
 
-    /**
-     * The center point of the view plane in 3D space.
-     */
+    /** The center point of the view plane in 3D space. */
     private Point _vpCenter;
 
-    /**
-     * The width of one pixel on the view plane.
-     */
+    /** The width of one pixel on the view plane. */
     private double _pixelWidth;
 
-    /**
-     * The height of one pixel on the view plane.
-     */
+    /** The height of one pixel on the view plane. */
     private double _pixelHeight;
 
     // -----------------------------------------------------------------------
     // Rendering fields (set by Builder)
     // -----------------------------------------------------------------------
 
-    /**
-     * Writes pixel colours to the image file.
-     */
+    /** Writes pixel colours to the image file. */
     private ImageWriter _imageWriter;
 
-    /**
-     * Traces each ray and returns a colour.
-     */
+    /** Traces each ray and returns a colour. */
     private RayTracerBase _rayTracer;
+
+    // -----------------------------------------------------------------------
+    // Multi-threading and progress fields
+    // -----------------------------------------------------------------------
+
+    /**
+     * How many worker threads to use when rendering.
+     * <ul>
+     *   <li>0 — single-threaded (default)</li>
+     *   <li>-1 — parallel stream (Java Fork-Join pool)</li>
+     *   <li>-2 — raw threads: auto-detect count (logical cores minus spare threads)</li>
+     *   <li>positive — raw threads: exactly this many threads</li>
+     * </ul>
+     */
+    private int _threadsCount = 0;
+
+    /**
+     * How many logical processor cores to leave free for the JVM and OS
+     * when the thread count is set to -2 (auto-detect).
+     */
+    private static final int SPARE_THREADS = 2;
+
+    /**
+     * How often to print progress to the console, in percent of pixels done.
+     * 0 means no printing (the default).
+     */
+    private double _printInterval = 0;
+
+    /**
+     * Manages pixel hand-out and progress tracking across threads.
+     * Created fresh at the start of each {@link #renderImage()} call.
+     */
+    private PixelManager _pixelManager;
+
+    // -----------------------------------------------------------------------
+    // Super-sampling field
+    // -----------------------------------------------------------------------
+
+    /**
+     * The shared beam-generation engine.
+     * When its numSamples is 1 (the default), no super-sampling is done.
+     */
+    private Blackboard _blackboard = new Blackboard();
 
     // -----------------------------------------------------------------------
     // Constructor
@@ -149,7 +176,7 @@ public class Camera implements Cloneable {
     }
 
     // -----------------------------------------------------------------------
-    // Main method — shoot a ray through a pixel
+    // Public ray-construction method (unchanged — used by integration tests)
     // -----------------------------------------------------------------------
 
     /**
@@ -165,36 +192,34 @@ public class Camera implements Cloneable {
      * @return the ray from the camera through the pixel center
      */
     public Ray constructRay(int xIndex, int yIndex) {
-        // How far this pixel's center is from the view-plane center
         double xJ = (xIndex - (_nX - 1) / 2.0) * _pixelWidth;
         double yI = -(yIndex - (_nY - 1) / 2.0) * _pixelHeight;
-
-        // Start from the view-plane center, then shift by xJ and yI.
-        // We guard against zero to avoid creating a zero vector (which throws).
         Point pIJ = _vpCenter;
         if (!isZero(xJ)) pIJ = pIJ.add(_vRight.scale(xJ));
         if (!isZero(yI)) pIJ = pIJ.add(_vUp.scale(yI));
-
         return new Ray(_p0, pIJ.subtract(_p0));
     }
 
     // -----------------------------------------------------------------------
-    // Rendering methods
+    // Public rendering methods
     // -----------------------------------------------------------------------
 
     /**
-     * Renders the full image by shooting a ray through every pixel.
+     * Renders the full image by casting rays through every pixel.
      * <p>
-     * Goes through all rows and columns and calls {@code castRay} for each pixel.
+     * Creates the pixel manager and then delegates to one of three private
+     * helpers depending on the thread count setting.
      * </p>
      *
      * @return this camera (for chaining)
      */
     public Camera renderImage() {
-        for (int i = 0; i < _nY; i++)
-            for (int j = 0; j < _nX; j++)
-                castRay(j, i);
-        return this;
+        _pixelManager = new PixelManager(_nY, _nX, _printInterval);
+        return switch (_threadsCount) {
+            case 0  -> renderImageNoThreads();
+            case -1 -> renderImageStream();
+            default -> renderImageRawThreads();
+        };
     }
 
     /**
@@ -218,10 +243,6 @@ public class Camera implements Cloneable {
 
     /**
      * Saves the current image to a file.
-     * <p>
-     * Returns {@code this} so calls can be chained, but it is fine to discard
-     * the return value when this is the last step in a chain.
-     * </p>
      *
      * @param fileName the name of the file to save (without extension)
      * @return this camera (for chaining)
@@ -232,16 +253,126 @@ public class Camera implements Cloneable {
         return this;
     }
 
+    // -----------------------------------------------------------------------
+    // Private rendering helpers
+    // -----------------------------------------------------------------------
+
     /**
-     * Shoots a ray through one pixel, traces it, and paints the pixel.
+     * Renders the image in a single thread (the original behavior).
+     * Used when {@code threadsCount} is 0.
+     *
+     * @return this camera (for chaining)
+     */
+    private Camera renderImageNoThreads() {
+        for (int i = 0; i < _nY; ++i)
+            for (int j = 0; j < _nX; ++j)
+                castRay(j, i);
+        return this;
+    }
+
+    /**
+     * Renders the image using Java parallel streams.
+     * <p>
+     * The JVM manages the thread pool size automatically based on the
+     * number of available processor cores. This is the fastest method
+     * in most cases. Used when {@code threadsCount} is -1.
+     * </p>
+     *
+     * @return this camera (for chaining)
+     */
+    private Camera renderImageStream() {
+        IntStream.range(0, _nY).parallel()
+                .forEach(i -> IntStream.range(0, _nX).parallel()
+                        .forEach(j -> castRay(j, i)));
+        return this;
+    }
+
+    /**
+     * Renders the image using raw Java threads managed by the pixel manager.
+     * <p>
+     * Each thread asks the {@link PixelManager} for the next pixel to render
+     * and keeps going until there are no pixels left. Used when
+     * {@code threadsCount} is 2 or more (or a positive value set explicitly).
+     * </p>
+     *
+     * @return this camera (for chaining)
+     */
+    private Camera renderImageRawThreads() {
+        var threads = new LinkedList<Thread>();
+        // Use a local copy so the field is not destroyed by the countdown
+        int count = _threadsCount;
+        while (count-- > 0)
+            threads.add(new Thread(() -> {
+                PixelManager.Pixel pixel;
+                while ((pixel = _pixelManager.nextPixel()) != null)
+                    // pixel.col() = row index, pixel.row() = column index
+                    // (PixelManager constructs Pixel(cRow, cCol) despite the field names)
+                    castRay(pixel.row(), pixel.col());
+            }));
+        for (var thread : threads) thread.start();
+        try {
+            for (var thread : threads) thread.join();
+        } catch (InterruptedException ignored) {
+            Thread.currentThread().interrupt();
+        }
+        return this;
+    }
+
+    // -----------------------------------------------------------------------
+    // Private pixel-rendering helper
+    // -----------------------------------------------------------------------
+
+    /**
+     * Shoots one or more rays through a single pixel, traces them, writes the
+     * resulting colour to the image, and tells the pixel manager it is done.
+     * <p>
+     * When anti-aliasing is off (1 sample), this behaves exactly like the
+     * original single-ray cast.  When anti-aliasing is on, multiple sample
+     * points are spread across the pixel area using the configured
+     * {@link Blackboard}, one ray is traced per sample, and the colours are
+     * averaged.
+     * </p>
      *
      * @param xIndex the column of the pixel
      * @param yIndex the row of the pixel
      */
     private void castRay(int xIndex, int yIndex) {
-        Ray ray = constructRay(xIndex, yIndex);
-        Color color = _rayTracer.traceRay(ray);
-        _imageWriter.writePixel(xIndex, yIndex, color);
+        if (_blackboard.getNumSamples() == 1) {
+            // Original path — single ray through the pixel center
+            Ray ray = constructRay(xIndex, yIndex);
+            _imageWriter.writePixel(xIndex, yIndex, _rayTracer.traceRay(ray));
+        } else {
+            // Anti-aliasing path: beam of rays spread across the pixel area
+            Point pixelCenter = computePixelCenter(xIndex, yIndex);
+            List<Point> samplePoints = _blackboard.generatePoints(
+                    pixelCenter, _pixelWidth, _pixelHeight, _vRight, _vUp);
+
+            Color total = Color.BLACK;
+            for (Point samplePoint : samplePoints) {
+                Ray ray = new Ray(_p0, samplePoint.subtract(_p0));
+                total = total.add(_rayTracer.traceRay(ray));
+            }
+            _imageWriter.writePixel(xIndex, yIndex, total.reduce(samplePoints.size()));
+        }
+        // Tell the pixel manager that this pixel is finished
+        _pixelManager.pixelDone();
+    }
+
+    /**
+     * Returns the 3D center point of the pixel at column {@code xIndex}
+     * and row {@code yIndex} on the view plane.
+     *
+     * @param xIndex the column of the pixel
+     * @param yIndex the row of the pixel
+     * @return the center point of that pixel on the view plane
+     */
+    private Point computePixelCenter(int xIndex, int yIndex) {
+        double xJ = (xIndex - (_nX - 1) / 2.0) * _pixelWidth;
+        double yI = -(yIndex - (_nY - 1) / 2.0) * _pixelHeight;
+        Point center = _vpCenter;
+        if (!isZero(xJ)) center = center.add(_vRight.scale(xJ));
+        if (!isZero(yI)) center = center.add(_vUp.scale(yI));
+        return center;
     }
 
     // -----------------------------------------------------------------------
@@ -261,33 +392,16 @@ public class Camera implements Cloneable {
      */
     public static class Builder {
 
-        /**
-         * The camera object being built.
-         */
+        /** The camera object being built. */
         private final Camera _camera = new Camera();
 
-        // Helper fields used while building — these are temporary
-        /**
-         * A helper up-direction hint. Set to the Y axis by default.
-         */
+        /** A helper up-direction hint. Set to the Y axis by default. */
         private Vector _vUpHint = new Vector(0, 1, 0);
-        /**
-         * A helper forward vector (can be null if target point was given).
-         */
+        /** A helper forward vector (can be null if target point was given). */
         private Vector _vToHelper = null;
-        /**
-         * A helper target point (can be null if forward vector was given).
-         */
+        /** A helper target point (can be null if forward vector was given). */
         private Point _targetHelper = null;
-
-        /**
-         * The clockwise rotation angle (in degrees) applied around the forward ({@code vTo})
-         * axis. A value of {@code 0} (the default) means no rotation.
-         * <p>
-         * Think of this as the artistic "camera roll" — the camera keeps its position
-         * and the direction it points, but rotates around that axis.
-         * </p>
-         */
+        /** The clockwise rotation angle in degrees. 0 means no rotation. */
         private double _rotationAngle = 0;
 
         /**
@@ -303,10 +417,6 @@ public class Camera implements Cloneable {
 
         /**
          * Sets the camera direction using a forward vector and an up-hint vector.
-         * <p>
-         * The up-hint does not need to be exactly perpendicular to the forward
-         * direction — the real up vector is computed in {@code build()}.
-         * </p>
          *
          * @param to the direction the camera is looking
          * @param up a hint for the upward direction
@@ -321,10 +431,6 @@ public class Camera implements Cloneable {
 
         /**
          * Sets the camera direction using a target point and an up-hint vector.
-         * <p>
-         * The forward direction is computed from the camera position to the target.
-         * The up-hint does not need to be exactly perpendicular.
-         * </p>
          *
          * @param target the point the camera is looking at
          * @param up     a hint for the upward direction
@@ -339,10 +445,7 @@ public class Camera implements Cloneable {
 
         /**
          * Sets the camera direction using only a target point.
-         * <p>
-         * The forward direction is computed from the camera position to the target.
-         * The Y axis is used as the up-direction hint.
-         * </p>
+         * Uses the Y axis as the up-direction hint.
          *
          * @param target the point the camera is looking at
          * @return this Builder (for chaining)
@@ -355,12 +458,7 @@ public class Camera implements Cloneable {
         }
 
         /**
-         * Rotates the camera around its forward ({@code vTo}) axis by the given angle.
-         * <p>
-         * A positive angle rotates clockwise when looking in the direction the camera
-         * is pointing. The angle is specified in degrees and converted to radians
-         * internally using {@link Math#toRadians(double)}.
-         * </p>
+         * Rotates the camera around its forward axis by the given angle.
          *
          * @param angleDegrees the clockwise rotation angle in degrees
          * @return this Builder (for chaining)
@@ -396,10 +494,6 @@ public class Camera implements Cloneable {
 
         /**
          * Sets the pixel resolution of the view plane.
-         * <p>
-         * If this method is never called, the resolution defaults to 1×1
-         * (one pixel).
-         * </p>
          *
          * @param nX number of pixel columns
          * @param nY number of pixel rows
@@ -413,9 +507,6 @@ public class Camera implements Cloneable {
 
         /**
          * Sets the ray tracer and scene to use when rendering.
-         * <p>
-         * This also determines which scene the camera renders.
-         * </p>
          *
          * @param scene the scene to render
          * @param type  the ray tracer type to use
@@ -430,16 +521,97 @@ public class Camera implements Cloneable {
         }
 
         /**
-         * Finishes building the camera.
+         * Sets the number of threads to use when rendering.
          * <p>
-         * Checks that all required values are set and valid, computes the
-         * derived fields (right vector, view-plane center, pixel size), then
-         * returns a ready-to-use Camera.
+         * Values and their meaning:
+         * <ul>
+         *   <li>0 — no multi-threading (default)</li>
+         *   <li>-1 — parallel stream (Java Fork-Join pool, usually fastest)</li>
+         *   <li>-2 — raw threads, auto-count: logical cores minus spare threads</li>
+         *   <li>1 or more — raw threads, exactly this many</li>
+         * </ul>
          * </p>
+         *
+         * @param threads the thread-count setting
+         * @return this Builder (for chaining)
+         * @throws IllegalArgumentException if threads is less than -2
+         */
+        public Builder setMultithreading(int threads) {
+            if (threads < -2)
+                throw new IllegalArgumentException("Multithreading parameter must be -2 or higher");
+            if (threads == -2) {
+                int cores = Runtime.getRuntime().availableProcessors() - SPARE_THREADS;
+                _camera._threadsCount = cores <= 2 ? 1 : cores;
+            } else {
+                _camera._threadsCount = threads;
+            }
+            return this;
+        }
+
+        /**
+         * Enables progress printing to the console while rendering.
+         * <p>
+         * Pass 0 (or simply do not call this method) to disable printing.
+         * A value of 1 prints every 1% of progress.
+         * </p>
+         *
+         * @param interval how often to print the percentage (in percent units)
+         * @return this Builder (for chaining)
+         * @throws IllegalArgumentException if interval is negative
+         */
+        public Builder setDebugPrint(double interval) {
+            if (interval < 0)
+                throw new IllegalArgumentException("interval parameter must be non-negative");
+            _camera._printInterval = interval;
+            return this;
+        }
+
+        /**
+         * Turns on anti-aliasing by setting the number of sample rays per pixel.
+         * <p>
+         * Pass 1 (the default) to keep the original single-ray behavior.
+         * For demo images, 81 (a 9×9 grid) gives a good balance between
+         * quality and render time. For the final image use 289 (17×17) or higher.
+         * </p>
+         *
+         * @param raysPerPixel the total number of rays to shoot through each pixel
+         * @return this Builder (for chaining)
+         */
+        public Builder setAntiAliasing(int raysPerPixel) {
+            _camera._blackboard.setNumSamples(raysPerPixel);
+            return this;
+        }
+
+        /**
+         * Sets the pattern used to spread sample points inside the pixel.
+         * The default is {@link SamplingPattern#GRID}.
+         *
+         * @param pattern the sampling pattern
+         * @return this Builder (for chaining)
+         */
+        public Builder setSamplingPattern(SamplingPattern pattern) {
+            _camera._blackboard.setPattern(pattern);
+            return this;
+        }
+
+        /**
+         * Sets the shape of the sampling area inside the pixel.
+         * The default is {@link SamplingShape#SQUARE}.
+         *
+         * @param shape the target area shape
+         * @return this Builder (for chaining)
+         */
+        public Builder setSamplingShape(SamplingShape shape) {
+            _camera._blackboard.setShape(shape);
+            return this;
+        }
+
+        /**
+         * Finishes building the camera.
          *
          * @return the finished Camera object
          * @throws MissingResourceException if a required value was not set
-         * @throws IllegalArgumentException if a value is invalid (e.g. negative)
+         * @throws IllegalArgumentException if a value is invalid
          */
         public Camera build() {
             checkResolution();
@@ -449,18 +621,15 @@ public class Camera implements Cloneable {
             try {
                 return _camera.clone();
             } catch (CloneNotSupportedException e) {
-                return null; // Cannot happen — Camera implements Cloneable
+                return null;
             }
         }
 
         // -----------------------------------------------------------------------
-        // Private helper methods
+        // Private validation helpers
         // -----------------------------------------------------------------------
 
-        /**
-         * Checks that the pixel resolution is positive.
-         * Throws if nX or nY is zero or negative.
-         */
+        /** Checks that the pixel resolution is positive. */
         private void checkResolution() {
             if (_camera._nX <= 0 || _camera._nY <= 0)
                 throw new IllegalArgumentException(
@@ -469,34 +638,29 @@ public class Camera implements Cloneable {
 
         /**
          * Checks that the position and direction are set, then computes
-         * and stores vTo, vRight, and vUp in the camera.
+         * vTo, vRight, and vUp.
          */
         private void checkLocationAndDirection() {
             if (_camera._p0 == null)
                 throw new MissingResourceException(
                         "Camera position was not set", "Camera", "_p0");
 
-            // Figure out the forward vector
             if (_vToHelper != null) {
                 _camera._vTo = _vToHelper.normalize();
             } else if (_targetHelper != null) {
                 _camera._vTo = _targetHelper.subtract(_camera._p0).normalize();
             } else {
                 throw new MissingResourceException(
-                        "Camera direction was not set (no forward vector or target point)",
-                        "Camera", "_vTo");
+                        "Camera direction was not set", "Camera", "_vTo");
             }
 
-            // Compute right and true-up from the forward vector and the up hint
             _camera._vRight = _camera._vTo.crossProduct(_vUpHint).normalize();
-            _camera._vUp = _camera._vRight.crossProduct(_camera._vTo).normalize();
+            _camera._vUp    = _camera._vRight.crossProduct(_camera._vTo).normalize();
 
-            // Apply optional clockwise roll rotation around vTo
             if (!isZero(_rotationAngle)) {
                 double rad = Math.toRadians(_rotationAngle);
                 double cos = Math.cos(rad);
                 double sin = Math.sin(rad);
-                // Rotate vUp and vRight around vTo by the given angle
                 Vector newVUp    = _camera._vUp.scale(cos).add(_camera._vRight.scale(-sin));
                 Vector newVRight = _camera._vRight.scale(cos).add(_camera._vUp.scale(sin));
                 _camera._vUp    = newVUp.normalize();
@@ -517,20 +681,13 @@ public class Camera implements Cloneable {
                         "View-plane size must be positive (got " + _camera._width
                                 + " x " + _camera._height + ")");
 
-            // Compute the point at the center of the view plane
-            _camera._vpCenter = _camera._p0.add(_camera._vTo.scale(_camera._distance));
-
-            // Compute the size of one pixel
-            _camera._pixelWidth = _camera._width / _camera._nX;
+            _camera._vpCenter    = _camera._p0.add(_camera._vTo.scale(_camera._distance));
+            _camera._pixelWidth  = _camera._width  / _camera._nX;
             _camera._pixelHeight = _camera._height / _camera._nY;
-
-            // Create the image writer now that we know the resolution
             _camera._imageWriter = new ImageWriter(_camera._nX, _camera._nY);
         }
 
-        /**
-         * Makes sure a ray tracer was set. If not, uses a simple tracer with an empty scene.
-         */
+        /** Makes sure a ray tracer was set. Uses a simple tracer with an empty scene if not. */
         private void checkRayTracer() {
             if (_camera._rayTracer == null)
                 setRayTracer(new scene.Scene("test"), RayTracerType.SIMPLE);

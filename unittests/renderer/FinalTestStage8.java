@@ -257,6 +257,27 @@ class UpgradedSceneTests {
         addBox(scene, -50, 22, -285, 14, 14, 14, goldMat, Color.BLACK);
         addBox(scene,  50, 22, -285, 14, 14, 14, goldMat, Color.BLACK);
 
+        // ── CYLINDERS ─────────────────────────────────────────────────────────
+
+        // Metallic silver upright cylinder — right side, standing on the floor.
+        // Axis points straight up (+Y). Base centre at floor level (Y=0).
+        Material silverMat = new Material()
+            .setKD(new Double3(0.55, 0.55, 0.60)).setKS(0.85).setShininess(200).setKR(0.45);
+        scene.geometries.add(
+            new Cylinder(18, new Ray(new Point(260, 0, -120), new Vector(0, 1, 0)), 90)
+                .setEmission(Color.BLACK).setMaterial(silverMat)
+        );
+
+        // Slanted turquoise cylinder — leaning to the side in the left background.
+        // The lecturer specifically requested one slanted (non-vertical) cylinder.
+        // The axis direction (0.35, 1, -0.1) makes it lean rightward and slightly back.
+        Material turqMat = new Material()
+            .setKD(new Double3(0.05, 0.70, 0.65)).setKS(0.65).setShininess(120).setKR(0.15);
+        scene.geometries.add(
+            new Cylinder(14, new Ray(new Point(-220, 0, -150), new Vector(0.35, 1, -0.1)), 100)
+                .setEmission(Color.BLACK).setMaterial(turqMat)
+        );
+
         // ── LIGHTING ──────────────────────────────────────────────────────────
 
         // 1. Core orb light — warm orange radiating outward from the glass sphere
