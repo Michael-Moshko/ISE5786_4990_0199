@@ -127,7 +127,7 @@ public class Camera implements Cloneable {
     private PixelManager _pixelManager;
 
     // -----------------------------------------------------------------------
-    // Super-sampling field
+    // Super-sampling fields
     // -----------------------------------------------------------------------
 
     /**
@@ -135,6 +135,31 @@ public class Camera implements Cloneable {
      * When its numSamples is 1 (the default), no super-sampling is done.
      */
     private Blackboard _blackboard = new Blackboard();
+
+    /**
+     * How deep the adaptive super-sampling recursion goes.
+     * <ul>
+     *   <li>0 — adaptive super-sampling is off (use regular MP1 sampling)</li>
+     *   <li>1 — one level: checks 4 corners of each pixel</li>
+     *   <li>2 — two levels: subdivides into 4 quadrants once</li>
+     *   <li>3 or more — deeper subdivision for higher quality</li>
+     * </ul>
+     * Depth 3 gives results similar to a 5×5 grid but with far fewer rays
+     * in areas where the color is uniform.
+     */
+    private int _adaptiveDepth = 0;
+
+    /**
+     * The maximum difference (per channel) two colors can have and still be
+     * considered "similar enough" to stop the ASS recursion early.
+     * <p>
+     * Colors in the scene can exceed 255, but on screen they are clamped to
+     * 0–255. A threshold of 10 means: if all four corners look nearly the
+     * same to the human eye, don't subdivide this area. Raising this value
+     * makes rendering faster but reduces anti-aliasing quality near edges.
+     * </p>
+     */
+    private static final double ASS_COLOR_THRESHOLD = 10.0;
 
     // -----------------------------------------------------------------------
     // Constructor
@@ -282,7 +307,7 @@ public class Camera implements Cloneable {
      */
     private Camera renderImageStream() {
         IntStream.range(0, _nY).parallel()
-                .forEach(i -> IntStream.range(0, _nX).parallel()
+                .forEach(i -> IntStream.range(0, _nX)
                         .forEach(j -> castRay(j, i)));
         return this;
     }
@@ -337,25 +362,160 @@ public class Camera implements Cloneable {
      * @param yIndex the row of the pixel
      */
     private void castRay(int xIndex, int yIndex) {
+        Color result;
         if (_blackboard.getNumSamples() == 1) {
             // Original path — single ray through the pixel center
-            Ray ray = constructRay(xIndex, yIndex);
-            _imageWriter.writePixel(xIndex, yIndex, _rayTracer.traceRay(ray));
+            result = _rayTracer.traceRay(constructRay(xIndex, yIndex));
+        } else if (_adaptiveDepth > 0) {
+            // Adaptive super-sampling path: only shoot extra rays where colors differ
+            Point center = computePixelCenter(xIndex, yIndex);
+            double halfW = _pixelWidth  / 2.0;
+            double halfH = _pixelHeight / 2.0;
+            // Compute the 4 corner points of this pixel
+            Point topLeft     = cornerPoint(center, -halfW,  halfH);
+            Point topRight    = cornerPoint(center,  halfW,  halfH);
+            Point bottomLeft  = cornerPoint(center, -halfW, -halfH);
+            Point bottomRight = cornerPoint(center,  halfW, -halfH);
+            // Trace the 4 corners once — they are reused throughout the recursion
+            Color cTL = tracePoint(topLeft);
+            Color cTR = tracePoint(topRight);
+            Color cBL = tracePoint(bottomLeft);
+            Color cBR = tracePoint(bottomRight);
+            result = adaptiveSample(topLeft, topRight, bottomLeft, bottomRight,
+                                    cTL, cTR, cBL, cBR, _adaptiveDepth);
         } else {
-            // Anti-aliasing path: beam of rays spread across the pixel area
+            // Regular MP1 super-sampling path: all sample points traced every time
             Point pixelCenter = computePixelCenter(xIndex, yIndex);
             List<Point> samplePoints = _blackboard.generatePoints(
                     pixelCenter, _pixelWidth, _pixelHeight, _vRight, _vUp);
-
             Color total = Color.BLACK;
-            for (Point samplePoint : samplePoints) {
-                Ray ray = new Ray(_p0, samplePoint.subtract(_p0));
-                total = total.add(_rayTracer.traceRay(ray));
-            }
-            _imageWriter.writePixel(xIndex, yIndex, total.reduce(samplePoints.size()));
+            for (Point samplePoint : samplePoints)
+                total = total.add(tracePoint(samplePoint));
+            result = total.reduce(samplePoints.size());
         }
+        _imageWriter.writePixel(xIndex, yIndex, result);
         // Tell the pixel manager that this pixel is finished
         _pixelManager.pixelDone();
+    }
+
+    /**
+     * Returns the 3D point offset from the given center by the given
+     * horizontal and vertical distances along the view-plane axes.
+     *
+     * @param center the starting point
+     * @param dx     horizontal offset (positive = right)
+     * @param dy     vertical offset (positive = up)
+     * @return the offset point on the view plane
+     */
+    private Point cornerPoint(Point center, double dx, double dy) {
+        Point p = center;
+        if (!isZero(dx)) p = p.add(_vRight.scale(dx));
+        if (!isZero(dy)) p = p.add(_vUp.scale(dy));
+        return p;
+    }
+
+    /**
+     * Shoots a single ray from the camera through the given 3D point and
+     * returns the color seen along that ray.
+     *
+     * @param samplePoint a point on the view plane
+     * @return the color the camera sees through that point
+     */
+    private Color tracePoint(Point samplePoint) {
+        return _rayTracer.traceRay(new Ray(_p0, samplePoint.subtract(_p0)));
+    }
+
+    /**
+     * Recursively samples a rectangular area of the view plane using
+     * adaptive super-sampling.
+     * <p>
+     * The four corners of the area are passed in so they are never traced
+     * more than once. If all four corner colors are close to each other the
+     * method stops early and returns their average. Otherwise it splits the
+     * area into four quadrants and recurses.
+     * </p>
+     *
+     * @param tl    top-left corner point
+     * @param tr    top-right corner point
+     * @param bl    bottom-left corner point
+     * @param br    bottom-right corner point
+     * @param cTL   color already traced at the top-left corner
+     * @param cTR   color already traced at the top-right corner
+     * @param cBL   color already traced at the bottom-left corner
+     * @param cBR   color already traced at the bottom-right corner
+     * @param depth how many more levels of subdivision are allowed
+     * @return the estimated average color for this rectangular area
+     */
+    private Color adaptiveSample(Point tl, Point tr, Point bl, Point br,
+                                  Color cTL, Color cTR, Color cBL, Color cBR,
+                                  int depth) {
+        // Base case: no more levels allowed — return average of the 4 corners
+        if (depth == 0)
+            return cTL.add(cTR, cBL, cBR).reduce(4);
+
+        // If all four corners have nearly the same color, no need to go deeper
+        if (colorsAreSimilar(cTL, cTR, cBL, cBR))
+            return cTL.add(cTR, cBL, cBR).reduce(4);
+
+        // Compute the 5 midpoints that divide this area into 4 quadrants
+        Point midTop    = midPoint(tl, tr);   // top edge center
+        Point midLeft   = midPoint(tl, bl);   // left edge center
+        Point midRight  = midPoint(tr, br);   // right edge center
+        Point midBottom = midPoint(bl, br);   // bottom edge center
+        Point center    = midPoint(tl, br);   // area center
+
+        // Trace the 5 new midpoints (each traced exactly once)
+        Color cMidTop    = tracePoint(midTop);
+        Color cMidLeft   = tracePoint(midLeft);
+        Color cMidRight  = tracePoint(midRight);
+        Color cMidBottom = tracePoint(midBottom);
+        Color cCenter    = tracePoint(center);
+
+        // Recurse into each of the 4 sub-quadrants, reusing already-traced corners
+        int nextDepth = depth - 1;
+        Color q1 = adaptiveSample(tl,     midTop,    midLeft,  center,
+                                   cTL,    cMidTop,   cMidLeft, cCenter,    nextDepth);
+        Color q2 = adaptiveSample(midTop, tr,        center,   midRight,
+                                   cMidTop, cTR,      cCenter,  cMidRight,  nextDepth);
+        Color q3 = adaptiveSample(midLeft,  center,   bl,       midBottom,
+                                   cMidLeft, cCenter,  cBL,     cMidBottom, nextDepth);
+        Color q4 = adaptiveSample(center,  midRight,  midBottom, br,
+                                   cCenter, cMidRight, cMidBottom, cBR,     nextDepth);
+
+        return q1.add(q2, q3, q4).reduce(4);
+    }
+
+    /**
+     * Returns the midpoint of two 3D points.
+     *
+     * @param a the first point
+     * @param b the second point
+     * @return the point exactly halfway between {@code a} and {@code b}
+     */
+    private Point midPoint(Point a, Point b) {
+        // average = a + (b - a) / 2
+        return a.add(b.subtract(a).scale(0.5));
+    }
+
+    /**
+     * Returns true if all given colors look similar enough to this color
+     * that we do not need to subdivide the pixel area any further.
+     * <p>
+     * Uses a per-channel absolute difference, compared against
+     * {@link #ASS_COLOR_THRESHOLD}. This is intentionally looser than
+     * {@link primitives.Color#equalColors} (which uses a 0.5 tolerance
+     * designed for test assertions), because here we only care about
+     * whether the region looks uniform to the human eye.
+     * </p>
+     *
+     * @param colors the colors to compare against the first color
+     * @return true if all colors are close enough to stop subdividing
+     */
+    private boolean colorsAreSimilar(Color... colors) {
+        for (int i = 1; i < colors.length; i++)
+            if (!colors[0].similarTo(colors[i], ASS_COLOR_THRESHOLD))
+                return false;
+        return true;
     }
 
     /**
@@ -579,6 +739,38 @@ public class Camera implements Cloneable {
          */
         public Builder setAntiAliasing(int raysPerPixel) {
             _camera._blackboard.setNumSamples(raysPerPixel);
+            return this;
+        }
+
+        /**
+         * Turns on adaptive super-sampling and sets how deep the recursion goes.
+         * <p>
+         * Adaptive super-sampling shoots only the rays that are needed. It
+         * starts with the 4 corners of each pixel. If all 4 colors are similar,
+         * it stops. If not, it splits into 4 sub-areas and checks each one.
+         * This repeats up to {@code depth} times.
+         * </p>
+         * <p>
+         * Pass 0 (the default) to turn adaptive super-sampling off and use
+         * the regular anti-aliasing grid instead.
+         * A depth of 3 gives quality similar to a 5×5 grid with far fewer
+         * rays in uniform areas. Depth 4 matches a 9×9 grid.
+         * </p>
+         * <p>
+         * Note: anti-aliasing ({@link #setAntiAliasing(int)}) must also be
+         * set to more than 1 ray for this to activate. The number of rays
+         * given to {@code setAntiAliasing} is not used when adaptive mode is
+         * on — the depth controls the maximum quality instead.
+         * </p>
+         *
+         * @param depth the recursion depth (0 = off, 1–6 = on)
+         * @return this Builder (for chaining)
+         * @throws IllegalArgumentException if depth is negative
+         */
+        public Builder setAdaptiveSuperSampling(int depth) {
+            if (depth < 0)
+                throw new IllegalArgumentException("Adaptive depth must be 0 or more");
+            _camera._adaptiveDepth = depth;
             return this;
         }
 

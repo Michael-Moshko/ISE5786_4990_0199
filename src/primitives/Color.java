@@ -171,6 +171,27 @@ public final class Color {
    }
 
    /**
+    * Returns true if this color and the given color look similar enough,
+    * based on a per-channel absolute difference compared against a
+    * caller-supplied threshold.
+    * <p>
+    * Use this instead of {@link #equalColors} when you need a looser
+    * comparison (for example, in adaptive super-sampling, where we only
+    * care whether a region looks uniform to the eye, not whether colors
+    * are mathematically close).
+    * </p>
+    *
+    * @param other     the color to compare with
+    * @param threshold the maximum allowed difference per channel
+    * @return true if every channel differs by less than {@code threshold}
+    */
+   public boolean similarTo(Color other, double threshold) {
+      return Math.abs(_rgb._d1() - other._rgb._d1()) < threshold
+          && Math.abs(_rgb._d2() - other._rgb._d2()) < threshold
+          && Math.abs(_rgb._d3() - other._rgb._d3()) < threshold;
+   }
+
+   /**
     * Returns a hash code based on DELTA-sized quantization of the RGB components.
     * <p>
     * This implementation exists mainly to satisfy the general requirement that

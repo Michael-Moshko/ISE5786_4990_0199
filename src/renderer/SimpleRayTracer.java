@@ -27,7 +27,7 @@ import scene.Scene;
 class SimpleRayTracer extends RayTracerBase {
 
     /** Maximum depth of recursion for calculating reflections and refractions. */
-    private static final int MAX_CALC_COLOR_LEVEL = 10;
+    private static final int MAX_CALC_COLOR_LEVEL = 5;
 
     /**
      * Minimum attenuation coefficient below which a colour contribution is
